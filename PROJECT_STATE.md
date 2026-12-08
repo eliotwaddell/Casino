@@ -68,3 +68,6 @@ consumable pills, audio polish, art pass on enemy medallions.
   mulAttack, modGuard, modCost, extraPlays, onEnemyDeath...). Relics/laws/domains/constitutions use the same hooks.
 - Enemies: `src/data/enemies.js` at Realm-1 scale; `ENCOUNTERS[realm-1]`. Events: `src/data/events.js`.
 - Always run `npm test` and `node tools/sim.js 60` after content changes (sim must report no CRASH).
+- Simplified Chinese: `src/locales/content.zh.js` (+ `events.zh.js`, `events2.zh.js`, `strings.zh.js`) overlays all content by
+  kind+id; UI strings in `src/locales/zh.js`. Helpers in `src/i18n.js`: `t()`, `tn()`/`tz()` names, `ct(kind,id,field,en)`,
+  `tx()` for dynamic English strings (templates with {0}). New content needs zh entries — `tests/i18n.test.js` enforces it.

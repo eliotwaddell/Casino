@@ -8,7 +8,7 @@ import * as D from './data/index.js';
 import { RECOLLECTIONS, ACHIEVEMENTS } from './data/recollections.js';
 
 const TABLES = { zh: ZH };
-const OVERLAYS = { zh: CONTENT_ZH };
+const OVERLAYS = { get zh() { return CONTENT_ZH; } }; // getter: content.zh.js imports tx (module cycle)
 let lang = 'en';
 
 export function setLang(l) {
@@ -92,7 +92,7 @@ function index(l) {
     const up = (o.cards && o.cards[c.id] && o.cards[c.id].up) || {};
     for (const [k, u] of Object.entries(c.upgrades || {})) if (u.name && up[k] && up[k].name) names.set(u.name, up[k].name);
   }
-  for (const set of [D.RELICS, D.ENEMIES, D.STATUSES, D.SPIRITS, D.LAWS, D.DOMAINS, D.CONSTITUTIONS, D.ORIGINS, D.PATHS, RECOLLECTIONS]) for (const x of Object.values(set)) nm(x);
+  for (const set of [D.PILLS || {}, D.RELICS, D.ENEMIES, D.STATUSES, D.SPIRITS, D.LAWS, D.DOMAINS, D.CONSTITUTIONS, D.ORIGINS, D.PATHS, RECOLLECTIONS]) for (const x of Object.values(set)) nm(x);
   for (const x of [...D.REALMS, ...D.CONFLUENCES]) nm(x);
   for (const a of ACHIEVEMENTS) { const z = o.achievements && o.achievements[a.id]; if (z) { names.set(a.name, z.name); exact.set(a.text, z.text); } }
   for (const [k, v] of Object.entries(o.names || {})) names.set(k, v);

@@ -21,6 +21,7 @@ export const STRINGS_ZH = {
   'You refine {0}.': '你精炼了{0}。',
   'You sit in silence.': '你静坐无言。',
   'You emerge.': '你出关了。',
+  'Swallowed a {0}.': '服下一颗{0}。',
   // ---- combat messages
   '{0}\'s fate is severed.': '{0}的命数已被斩断。',
   'Your blood refuses to stop.': '你的血拒绝停下。',

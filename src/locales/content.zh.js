@@ -477,6 +477,27 @@ const abilities = {
   sever: { desc: '每场战斗一次：取消一名敌人的意图，并斩去其12%气血上限。' },
 };
 
+
+// ------------------------------------------------------------------ pills
+const pills = {
+  blood_knit: { text: '回复25%气血上限。可在地图上服用。' },
+  iron_bone: { text: '获得14点护体（受修为倍增）。' },
+  gather_qi: { text: '获得2点灵气。' },
+  clear_mind: { text: '抽3张牌。' },
+  wild_blood: { text: '获得3点劲力。' },
+  flaw_powder: { text: '对一名敌人施加3层破绽。' },
+  limp_mist: { text: '对所有敌人施加2层虚弱。' },
+  thunder_fire: { text: '对所有敌人造成22点伤害（受修为倍增）。' },
+  stillness: { text: '使一名敌人眩晕：跳过其下一次行动。' },
+  marrow_wash: { text: '清除你身上所有减益。获得2层辟邪。' },
+  veil: { text: '天目−12。可在地图上服用。' },
+  enlightenment: { text: '仅限地图：随机精炼一门功法。' },
+  nirvana: { text: '被动：将死之时，此丹化开，你以40%气血复归。' },
+  void_step: { text: '获得2层幻身。' },
+  primal_qi: { text: '获得3点灵气并抽2张。下回合再获得2点灵气。' },
+  demon_blood: { text: '失去20%当前气血。获得7点劲力与2层藏锋。' },
+};
+
 // extra English -> Chinese names used when translating dynamic strings
 const names = {
   Heaven: '天道',
@@ -486,5 +507,5 @@ const names = {
 
 export const CONTENT_ZH = {
   keywords, cards, relics, statuses, spirits, realms, paths, laws, domains, constitutions, origins, confluences, enemies,
-  recollections, achievements, abilities, names, events: EVENTS_ZH, strings: STRINGS_ZH,
+  recollections, achievements, abilities, pills, names, events: EVENTS_ZH, strings: STRINGS_ZH,
 };
