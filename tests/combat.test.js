@@ -475,3 +475,13 @@ test('fuzz: random decks/relics/laws survive a JSON round-trip at every step', a
     }
   }
 });
+
+test('the Ordinance caps techniques per turn, so zero-cost loops end', async () => {
+  const { TURN_PLAY_CAP } = await import('../src/core/combat.js');
+  const c = mkCombat({ deck: ['ti_glimpse', 'ti_accelerate'] });
+  for (let i = 0; i < TURN_PLAY_CAP; i++) c.turnPlays.push({ id: 'palm' });
+  setHand(c, ['ti_accelerate']);
+  assert.deepEqual(canPlay(c, c.hand[0]), { ok: false, why: 'limit' });
+  endTurn(c);
+  if (c.phase === 'player') assert.equal(c.turnPlays.length, 0);
+});

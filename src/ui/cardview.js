@@ -1,9 +1,9 @@
 // Card rendering and rich text (value previews + keyword tooltips).
+import { icon, pathArt } from './art.js';
 import { CARDS, PATHS, REALMS, CONFLUENCES } from '../data/index.js';
 import { cardVals, cardCost, cardName, cardFlag, cardTags, previewAttack, previewGuard, matchPattern, canPlay } from '../core/combat.js';
 import { h } from './dom.js';
 import { GLOSSARY } from './glossary.js';
-import { t, cto, isZh, kwEntry, tn } from '../i18n.js';
 
 const TYPE_LABEL = { attack: 'Attack', skill: 'Skill', power: 'Method', curse: 'Affliction' };
 const TYPE_ZH = { attack: '攻', skill: '术', power: '法', curse: '劫' };
@@ -12,7 +12,7 @@ const TYPE_ZH = { attack: '攻', skill: '术', power: '法', curse: '劫' };
 export function cardTextHTML(inst, ctx = {}) {
   const d = CARDS[inst.id];
   const u = inst.up && d.upgrades ? d.upgrades[inst.up] : null;
-  let text = cardRawText(inst);
+  let text = (u && u.text) || d.text || '';
   const v = cardVals(inst);
   const c = ctx.c;
   const potency = c ? c.potency : ctx.potency || 1;
@@ -38,28 +38,6 @@ export function cardTextHTML(inst, ctx = {}) {
   });
   text = text.replace(/\[([^\]]+)\]/g, (m, k) => `<span class="kw" data-tip="${encodeURIComponent(k)}">${k}</span>`);
   return text;
-}
-
-/** card text (with {tokens} and [Keywords]) in the current language */
-export function cardRawText(inst) {
-  const d = CARDS[inst.id];
-  const u = inst.up && d.upgrades ? d.upgrades[inst.up] : null;
-  const en = (u && u.text) || d.text || '';
-  const z = cto('cards', inst.id);
-  if (!z) return en;
-  const zu = inst.up && z.up && z.up[inst.up];
-  if (zu && zu.text) return zu.text;
-  if (u && u.text) return en;
-  return z.text || en;
-}
-
-/** card name in the current language */
-export function cardNameL(inst) {
-  if (!isZh()) return cardName(inst);
-  const d = CARDS[inst.id];
-  const u = inst.up && d.upgrades ? d.upgrades[inst.up] : null;
-  if (u && u.name) { const z = cto('cards', inst.id); return (z && z.up && z.up[inst.up] && z.up[inst.up].name) || u.name; }
-  return (d.zh || d.name) + (inst.up ? '+' : '');
 }
 
 export function confluencesFor(inst, discovered) {
@@ -102,14 +80,14 @@ export function renderCard(inst, o = {}) {
   const cfs = confluencesFor(inst, o.discovered);
   const el = h('div', { class: classes.join(' '), 'data-cuid': inst.cuid ?? inst.uid ?? '', style: { '--path': P.color } },
     costStr !== '' ? h('div.card-cost', { class: costCls }, costStr) : null,
-    h('div.card-seal', { title: tn(P) }, P.zh),
-    h('div.card-name', null, h('span.en', null, cardNameL(inst)), h('span.zh', null, isZh() ? '' : d.zh || '')),
-    h('div.card-art', { 'aria-hidden': 'true' }, (d.zh || '·')[0]),
-    h('div.card-type', null, t(TYPE_LABEL[d.type] || d.type), h('span.tzh', null, isZh() ? '' : TYPE_ZH[d.type] || '')),
+    h('div.card-seal', { title: P.name }, icon(pathArt(d.path))),
+    h('div.card-name', null, h('span.en', null, cardName(inst)), h('span.zh', null, d.zh || '')),
+    h('div.card-art', { 'aria-hidden': 'true' }, icon(pathArt(d.path))),
+    h('div.card-type', null, `${TYPE_LABEL[d.type] || d.type}`, h('span.tzh', null, TYPE_ZH[d.type] || '')),
     h('div.card-text', null, h('span', { html: cardTextHTML(inst, { c, target: o.target, potency: o.run ? REALMS[o.run.realm - 1].potency : 1 }) })),
-    sealed ? h('div.card-realm', null, t('Sealed until {realm}', { realm: tn(REALMS[(d.realm || 1) - 1]) })) : (d.realm && d.realm > 1 && o.showRealm !== false ? h('div.card-realm.dim', null, REALMS[d.realm - 1].zh) : null),
-    cfs.length ? h('div.card-conf', { 'data-tip': 'conf:' + cfs.map((x) => x.id).join(',') }, '汇') : null,
-    inst.echoCopy ? h('div.card-echo', null, t('echo')) : null,
+    sealed ? h('div.card-realm', null, `Sealed until ${REALMS[(d.realm || 1) - 1].name}`) : (d.realm && d.realm > 1 && o.showRealm !== false ? h('div.card-realm.dim', null, REALMS[d.realm - 1].zh) : null),
+    cfs.length ? h('div.card-conf', { 'data-tip': 'conf:' + cfs.map((x) => x.id).join(',') }, icon('magic-swirl')) : null,
+    inst.echoCopy ? h('div.card-echo', null, 'echo') : null,
   );
   if (flags.length) el.dataset.flags = flags.join(' ');
   if (o.onClick) el.addEventListener('click', (e) => { e.stopPropagation(); o.onClick(inst, el, e); });
@@ -118,9 +96,9 @@ export function renderCard(inst, o = {}) {
 
 export function cardTooltipHTML(inst) {
   const d = CARDS[inst.id];
-  const text = cardRawText(inst);
+  const text = ((inst.up && d.upgrades && d.upgrades[inst.up] && d.upgrades[inst.up].text) || d.text || '');
   const kws = [...new Set([...(text.match(/\[([^\]]+)\]/g) || []).map((x) => x.slice(1, -1))])];
   const p = d.path;
-  if (p === 'sword' && /Edge|锋/.test(text) && !kws.includes('Edge') && !kws.includes('锋')) kws.push('Edge');
-  return kws.map((k) => kwEntry(k, GLOSSARY)).filter(Boolean).map((e) => `<div class="tip-kw"><b>${e.name}</b> — ${e.text}</div>`).join('');
+  if (p === 'sword' && /Edge/.test(text) && !kws.includes('Edge')) kws.push('Edge');
+  return kws.filter((k) => GLOSSARY[k]).map((k) => `<div class="tip-kw"><b>${k}</b> — ${GLOSSARY[k]}</div>`).join('');
 }

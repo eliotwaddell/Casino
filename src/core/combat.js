@@ -3,9 +3,12 @@ import {
   CARDS, STATUSES, RELICS, ENEMIES, CONFLUENCES, LAWS, DOMAINS, SPIRITS, CONSTITUTIONS, REALMS, PATHS,
 } from '../data/index.js';
 import { Rng } from './rng.js';
+import { PILLS } from '../data/pills.js';
 
 export const HAND_MAX = 10;
 export const SPIRIT_MAX = 5;
+/** The Ordinance permits no more than this many techniques in one turn (stops infinite loops). */
+export const TURN_PLAY_CAP = 50;
 
 // ---------- card helpers ----------
 export function cardDef(inst) { return CARDS[inst.id]; }
@@ -84,6 +87,7 @@ export function createCombat(o) {
     constitution: o.constitution || null, daoSeed: o.daoSeed || null,
     insight: 0, blossomed: false,
     abilities: {},
+    pills: (o.pills || []).slice(), pillsUsed: [],
     gaze: o.gaze || 0, gazeGain: 0, stonesGain: 0, lives: o.lives || 0, scrutiny: o.scrutiny || 0,
     confFound: [], confTurn: {}, confCombat: {},
     counters: {},
@@ -229,6 +233,13 @@ function checkDeath(c, e) {
   if (e.isPlayer) {
     if (e.hp <= 0 && c.phase !== 'lost') {
       emit(c, 'onPlayerDying', {});
+      const np = e.hp <= 0 ? c.pills.indexOf('nirvana') : -1;
+      if (np >= 0) {
+        c.pills.splice(np, 1); c.pillsUsed.push('nirvana');
+        e.hp = Math.ceil(e.maxHp * 0.4);
+        log(c, { k: 'pill', id: 'nirvana', revive: true });
+        log(c, { k: 'heal', to: 'p', n: e.hp, hp: e.hp });
+      }
       if (e.hp <= 0) { e.hp = 0; c.phase = 'lost'; log(c, { k: 'lost' }); }
     }
     return;
@@ -381,6 +392,7 @@ export function makeApi(c) {
       return amt;
     },
     applyAll(key, n, opts) { for (const e of a.enemies()) a.apply(e, key, n, opts); },
+    statusKind: (key) => (STATUSES[key] ? STATUSES[key].kind : null),
     setSt(e, key, n) { if (n) e.st[key] = n; else delete e.st[key]; },
     qi(n) { c.player.qi = Math.max(0, c.player.qi + n); log(c, { k: 'qi', n, qi: c.player.qi }); },
     draw(n) { return drawCards(c, n); },
@@ -564,6 +576,7 @@ export function canPlay(c, inst) {
   if (!def) return { ok: false, why: 'unknown' };
   if (cardFlag(inst, 'unplayable')) return { ok: false, why: 'unplayable' };
   if ((def.realm || 1) > c.realm) return { ok: false, why: 'sealed' };
+  if (c.turnPlays.length >= TURN_PLAY_CAP) return { ok: false, why: 'limit' };
   const cost = cardCost(c, inst);
   if (cost === 'x') return { ok: true };
   if (cost > c.player.qi) {
@@ -768,6 +781,24 @@ export function useAbility(c, id, targetUid) {
   return { ok: true };
 }
 
+/** Swallow a pill from the combat's pill slots. Free: costs no Qi. */
+export function usePill(c, idx, targetUid) {
+  if (c.phase !== 'player' || c.pending) return { ok: false };
+  const id = c.pills[idx];
+  const P = id && PILLS[id];
+  if (!P || P.passive || P.mapOnly || !P.use) return { ok: false, why: 'unusable' };
+  const target = P.target ? c.enemies.find((e) => e.uid === targetUid && e.alive) : null;
+  if (P.target && !target) return { ok: false, why: 'target' };
+  c.pills.splice(idx, 1);
+  c.pillsUsed.push(id);
+  log(c, { k: 'pill', id });
+  const api = makeApi(c);
+  P.use(api, target);
+  emit(c, 'onPillUsed', { id });
+  if (c.enemies.every((e) => !e.alive)) win(c);
+  return { ok: true };
+}
+
 // ---------- end turn & enemies ----------
 export function endTurn(c) {
   if (c.phase !== 'player' || c.pending) return { ok: false };
@@ -953,6 +984,7 @@ export function combatResult(c) {
     gazeGain: c.gazeGain,
     stonesGain: c.stonesGain,
     confFound: c.confFound.slice(),
+    pills: c.pills.slice(),
     stats: { ...c.stats },
     flags: c.flags,
   };

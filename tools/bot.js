@@ -1,7 +1,7 @@
 // Heuristic autoplayer used by the balance simulator and tests. Deterministic given the run seed.
-import { CARDS, ENEMIES } from '../src/data/index.js';
+import { CARDS, ENEMIES, PILLS } from '../src/data/index.js';
 import {
-  playCard, endTurn, canPlay, cardCost, intentOf, resolveChoice, useAbility, cardVals, previewAttack,
+  playCard, endTurn, canPlay, cardCost, intentOf, resolveChoice, useAbility, cardVals, previewAttack, usePill,
 } from '../src/core/combat.js';
 import * as R from '../src/core/run.js';
 
@@ -35,6 +35,17 @@ export function botCombatStep(c) {
   if (c.abilities.sever && c.turn >= 2) {
     const tgt = c.enemies.filter((e) => e.alive).sort((a, b) => b.maxHp - a.maxHp)[0];
     if (tgt) { useAbility(c, 'sever', tgt.uid); return true; }
+  }
+  // pills: heal when low; open hard fights with an offensive pill
+  for (let i = 0; i < c.pills.length; i++) {
+    const P = PILLS[c.pills[i]];
+    if (!P || P.passive || P.mapOnly) continue;
+    const low = c.player.hp < c.player.maxHp * 0.35;
+    const heals = c.pills[i] === 'blood_knit';
+    if ((heals && low) || (!heals && c.turn === 1 && c.kind !== 'battle' && c.pills[i] !== 'veil')) {
+      const tgt = c.enemies.filter((e) => e.alive).sort((a, b) => b.hp - a.hp)[0];
+      if (usePill(c, i, tgt && tgt.uid).ok) return true;
+    }
   }
   const playable = c.hand.map((inst, i) => ({ inst, i })).filter(({ inst }) => canPlay(c, inst).ok);
   if (!playable.length) {
@@ -93,6 +104,7 @@ export function botRunStep(run, meta) {
     case 'reward': {
       const rw = run.reward;
       if (rw.relic && !rw.relicTaken) R.takeRewardRelic(run);
+      if (rw.pill && !rw.pillTaken) R.takeRewardPill(run);
       if (!rw.cardTaken && rw.cards.length) {
         const best = rw.cards.slice().sort((a, b) => cardValue(run, b) - cardValue(run, a))[0];
         if (cardValue(run, best) >= 2 || run.deck.length < 18) R.takeRewardCard(run, best);
@@ -120,6 +132,7 @@ export function botRunStep(run, meta) {
       if (!m.removed && run.stones >= m.removePrice) { R.buy(run, 'remove'); return true; }
       for (let i = 0; i < m.relics.length; i++) if (!m.relics[i].sold && run.stones >= m.relics[i].price) { R.buy(run, 'relic', i); return true; }
       for (let i = 0; i < m.cards.length; i++) if (!m.cards[i].sold && run.stones >= m.cards[i].price && cardValue(run, m.cards[i].id) >= 3) { R.buy(run, 'card', i); return true; }
+      for (let i = 0; i < (m.pills || []).length; i++) if (!m.pills[i].sold && R.pillRoom(run) && run.stones >= m.pills[i].price + 60) { R.buy(run, 'pill', i); return true; }
       R.leaveMarket(run);
       return true;
     }

@@ -23,6 +23,7 @@ export function mkCombat(o = {}) {
     hpMul: o.hpMul || 1,
     dmgMul: o.dmgMul || 1,
     flags: o.flags || {},
+    pills: o.pills || [],
   });
 }
 

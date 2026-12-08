@@ -14,6 +14,7 @@ import { ENEMIES, ENCOUNTERS } from './enemies.js';
 import { CONFLUENCES } from './confluences.js';
 import { EVENTS as EVENTS1 } from './events.js';
 import { EVENTS2 } from './events2.js';
+import { PILLS, PILL_LIST, PILL_TIER_REALM } from './pills.js';
 
 const EVENTS = [...EVENTS1, ...EVENTS2];
 
@@ -21,6 +22,7 @@ export const CARD_LIST = [...NEUTRAL, ...SWORD, ...BLOOD, ...TIME, ...SOUL, ...F
 export const CARDS = Object.fromEntries(CARD_LIST.map((c) => [c.id, c]));
 bindCards(CARDS);
 
+export { PILLS, PILL_LIST, PILL_TIER_REALM };
 export {
   STATUSES, REALMS, PATHS, SPIRITS, RELICS, LAWS, DOMAINS, CONSTITUTIONS, ORIGINS, ENEMIES, ENCOUNTERS, CONFLUENCES, EVENTS,
 };
