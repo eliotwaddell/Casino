@@ -420,8 +420,9 @@ textarea.export { width: 100%; min-height: 160px; font-size: .75rem; }
   .combat-hud { grid-template-columns: 1fr auto; grid-template-areas: "left right" "hand hand"; padding: .2rem .4rem .5rem; }
   .hud-left { grid-area: left; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
   .hud-right { grid-area: right; flex-direction: row; }
-  .hand { grid-area: hand; overflow-x: auto; justify-content: flex-start; padding: 26px 8px 4px; min-height: calc(var(--card-w) * 1.6); }
-  .hand .card { margin: 0 -10px; } .hand .card:first-child { margin-left: 0; }
+  .hand { grid-area: hand; overflow: visible; justify-content: flex-start; padding: 26px 8px 4px; min-height: calc(var(--card-w) * 1.6); }
+  .hand .card { margin: 0; } .hand .card + .card { margin-left: min(-10px, calc((100vw - 28px - var(--card-w)) / max(var(--n) - 1, 1) - var(--card-w))); }
+  .hand .card.selected { z-index: 6; }
   .hand .card:hover { transform: translateY(-14px); } .hand .card.selected { transform: translateY(-20px) scale(1.04); }
   .battlefield { min-height: 0; }
   .qi-orb { width: 54px; height: 54px; padding-top: 10px; } .qi-orb b { font-size: 1.5rem; }
