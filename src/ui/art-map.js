@@ -18,6 +18,15 @@ export const ENEMY_ART = {
   fate_spider: 'hanging-spider', scribe_hand: 'evil-hand', ledger_guard: 'bordered-shield',
   karmic_avatar: 'all-seeing-eye', former_self: 'ghost-ally', trib_scribe: 'quill-ink', the_ledger: 'evil-book',
   gaze_enforcer: 'bolt-eye', righteous_avenger: 'bell-shield', demon_assassin: 'hooded-assassin',
+  // realms 4–9, second wave
+  bellows_imp: 'imp-laugh', anneal_golem: 'metal-golem-head', tong_apprentice: 'striking-clamps', anvil_sage: 'anvil-impact',
+  living_blade: 'flying-dagger', slag_titan: 'lava', lantern_shade: 'shadow-grasp', unbodied_ghost: 'spectre',
+  soul_binder: 'puppet', bound_soul: 'haunting', lamp_warden: 'asian-lantern', soul_lamp: 'candle-light',
+  sutra_ape: 'monkey', dao_sprout: 'ground-sprout', plagiarist: 'scroll-quill', dao_examiner: 'teacher',
+  measure_clerk: 'weight', due_bailiff: 'police-officer-head', precedent_judge: 'gavel', inverted_magistrate: 'tarot-20-judgement',
+  mire_banner: 'tower-flag', still_pagoda: 'pagoda', boundary_warden: 'stone-tower', cartographer: 'treasure-map',
+  boundary_stone: 'stone-pile', karma_mirror: 'mirror-mirror', causality_weaver: 'spider-web', doom_herald: 'death-note',
+  fate_loom: 'spinning-wheel', fate_thread: 'sewing-string',
 };
 
 /** Fallbacks for enemies without an entry: first keyword found in the id or name wins. */
@@ -89,6 +98,9 @@ export const RELIC_ART = {
   ink_deaths: 'quill-ink', ledger_corner: 'scroll-unfurled', seven_star: 'polar-star', dragon_bone: 'backbone-shell',
   heart_lamp: 'lantern-flame', sundial: 'sundial', red_thread: 'sewing-needle', golden_toad: 'frog', lopsided_coin: 'coinflip',
   beckoning_cat: 'cat', stick_tube: 'tied-scroll', heaven_dice: 'dice-six-faces-five',
+  ember_bellows: 'bellows', twice_forged_ingot: 'metal-bar', heavy_cauldron_lid: 'cooking-pot', paper_effigy: 'voodoo-doll',
+  vigil_lantern: 'paper-lantern', bodhi_leaf: 'falling-leaf', wild_seed: 'seedling', equal_law_mirror: 'scales',
+  consequence_knot: 'sewing-needle', teacup_world: 'teapot', conquest_map: 'stone-tablet', severing_scissors: 'scissors',
 };
 export const RELIC_KEYWORDS = [
   ['sword', 'pointy-sword'], ['blade', 'pointy-sword'], ['spear', 'spear-feather'], ['bell', 'ringing-bell'], ['lamp', 'lantern-flame'],
@@ -121,6 +133,12 @@ export const EVENT_ART = {
   ev2_eye_upon_you: 'all-seeing-eye', ev2_law_arbiter: 'scales', ev2_lotus_pledge: 'lotus', ev2_lotus_summons: 'lotus-flower',
   ev2_bai_crown: 'imperial-crown', ev2_bai_unwritten: 'sun-priest', ev2_domain_collision: 'castle', ev2_thread_of_another: 'sewing-needle',
   ev2_heaven_fragment: 'heaven-gate', ev2_karma_scale: 'scales',
+  ev3_smith_wager: 'anvil-impact', ev3_slag_heap: 'lava', ev3_bellows_village: 'bellows', ev3_forge_debt: 'metal-bar',
+  ev3_lamp_market: 'asian-lantern', ev3_soul_ransom: 'haunting', ev3_ransom_returns: 'ghost-ally',
+  ev3_sutra_window: 'monkey', ev3_examination: 'teacher', ev3_stolen_seed: 'plant-seed',
+  ev3_unjust_statute: 'gavel', ev3_law_scales: 'weight', ev3_statute_returns: 'stone-tablet',
+  ev3_border_dispute: 'stone-tower', ev3_drowned_banner: 'tower-flag',
+  ev3_herald_hour: 'death-note', ev3_loom_weaver: 'spinning-wheel', ev3_karma_mirror: 'mirror-mirror',
 };
 export const EVENT_KEYWORDS = [
   ['village', 'huts-village'], ['temple', 'pagoda'], ['pagoda', 'pagoda'], ['shrine', 'shinto-shrine'], ['cave', 'cave-entrance'],

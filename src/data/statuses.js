@@ -1,6 +1,35 @@
 // Statuses live on entities as st[key] = stacks. Hooks receive (api, s, payload) with s = {owner, n, id, def}.
 // kind: buff | debuff | power. decay: lose 1 stack at end of owner's turn. scales: applied amount scales with potency.
 
+// card id -> type, bound by index.js (statuses cannot import the card registry without a cycle)
+let CARD_TYPES = {};
+export function bindStatusCards(cards) { CARD_TYPES = Object.fromEntries(Object.entries(cards).map(([id, d]) => [id, d.type])); }
+
+// ---- helpers for the Realm 4–9 foe mechanics below ----
+function lampShield(api, s, src, tgt) {
+  if (s.owner.isPlayer || tgt !== s.owner || !src || !src.isPlayer) return 1;
+  return api.enemies().some((x) => x.id === 'soul_lamp') ? 1 - s.n / 100 : 1;
+}
+function stillShield(s, src, tgt) {
+  if (s.owner.isPlayer || !s.owner.alive || !tgt || tgt.isPlayer || tgt === s.owner || !src || !src.isPlayer) return 1;
+  return 1 - s.n / 100;
+}
+function examine(api, s, tag, next) {
+  const e = s.owner;
+  if (e.isPlayer || !e.alive) return;
+  const played = api.c.turnPlays.filter((r) => r.tags.includes(tag)).length;
+  delete e.st[s.id];
+  e.st[next] = s.n;
+  if (played >= s.n) { api.say(`${e.name}: "Answered."`); api.apply(e, 'exposed', 2, { src: api.p }); } else { api.say(`${e.name}: "Insufficient."`); api.apply(e, 'might', 3, { src: e }); }
+}
+function invertLaw(s, next) {
+  const e = s.owner;
+  if (e.isPlayer || !e.alive) return;
+  const n = e.st[s.id];
+  delete e.st[s.id];
+  e.st[next] = n;
+}
+
 export const STATUSES = {
   might: { name: 'Might', zh: '劲', kind: 'buff', allowNegative: true, desc: (n) => `Attacks deal ${n >= 0 ? '+' : ''}${n} damage per hit (before cultivation).` },
   sapped: { name: 'Sapped', zh: '虚', kind: 'debuff', decay: true, desc: (n) => `Deals 25% less attack damage. ${n} turn(s).` },
@@ -137,5 +166,197 @@ export const STATUSES = {
   thunder: {
     name: 'Heavenly Thunder', zh: '天雷', kind: 'buff', desc: (n) => `At the start of your turn, Heaven strikes you for ${n}.`,
     onTurnStart(api, s) { if (!s.owner.isPlayer) api.damage(api.p, s.n, { raw: true, src: null }); },
+  },
+
+  // --- signature foe mechanics, Realms 4–9 (hooks act only when a foe owns the status) ---
+  backdraft: {
+    name: 'Backdraft', zh: '回焰', kind: 'buff',
+    desc: (n) => `Whenever you play your 4th or later card in a turn, it breathes fire at you for ${n} (grows with its realm).`,
+    onCardPlayed(api, s) {
+      if (s.owner.isPlayer || !s.owner.alive || api.c.turnPlays.length < 4) return;
+      api.damage(api.p, s.n, { src: s.owner });
+    },
+  },
+  annealing: {
+    name: 'Annealing', zh: '淬', kind: 'buff',
+    desc: (n) => `At the start of its turn, gains ${n} Guard (grows with its realm), then Annealing rises by 2 (up to 12).`,
+    onOwnerTurnStart(api, s) { if (s.owner.isPlayer) return; api.guard(s.n, s.owner); s.owner.st.annealing = Math.max(s.n, Math.min(12, s.n + 2)); },
+  },
+  tongs: {
+    name: 'Iron Tongs', zh: '钳', kind: 'buff',
+    desc: (n) => `At the start of your turn, clamps a random technique in your hand: it costs ${n} more while this foe lives.`,
+    onAfterDraw(api, s) {
+      if (s.owner.isPlayer || !api.c.hand.length) return;
+      s.owner.mem.clamp = api.rng.pick(api.c.hand).cuid;
+      api.say(`${s.owner.name} clamps one of your techniques.`);
+    },
+    modCost(api, s, inst, cost) { return !s.owner.isPlayer && s.owner.mem.clamp === inst.cuid ? cost + s.n : cost; },
+  },
+  shadowing: {
+    name: 'Shadow-Self', zh: '随影', kind: 'buff',
+    desc: (n) => `It mirrors you. Whenever you play an Attack it gains 1 Might until it next acts; whenever you play a Skill it gains ${n} Guard (grows with its realm).`,
+    onCardPlayed(api, s, { def }) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive) return;
+      if (def.type === 'attack') { e.mem.shadow = (e.mem.shadow || 0) + 1; api.apply(e, 'might', 1, { src: e }); } else if (def.type === 'skill') api.guard(s.n, e);
+    },
+    onRoundEnd(api, s) { const e = s.owner; if (e.isPlayer || !e.mem.shadow) return; api.apply(e, 'might', -e.mem.shadow, { src: e }); e.mem.shadow = 0; },
+  },
+  unbodied: {
+    name: 'Unbodied', zh: '无身', kind: 'buff',
+    desc: (n) => `Your Attacks deal ${n}% less damage to it. Spirits, Bleed and other damage strike it fully.`,
+    mulAttack(api, s, { src, tgt }) { return !s.owner.isPlayer && tgt === s.owner && src && src.isPlayer ? Math.max(0, 1 - s.n / 100) : 1; },
+  },
+  soulbond: {
+    name: 'Soul-Binding', zh: '缚魂', kind: 'buff',
+    desc: (n) => `Whenever a Bound Soul dies, it gains ${n} Might. When it dies, every Bound Soul is set free.`,
+    onEnemyDeath(api, s, { e }) { if (!s.owner.isPlayer && s.owner.alive && e !== s.owner && e.id === 'bound_soul') api.apply(s.owner, 'might', s.n, { src: s.owner }); },
+  },
+  lampLit: {
+    name: 'Ten Thousand Lamps', zh: '万灯', kind: 'buff',
+    desc: (n) => `While any Soul Lamp burns, it takes ${n}% less damage.`,
+    mulAttack(api, s, { src, tgt }) { return lampShield(api, s, src, tgt); },
+    mulDamage(api, s, { src, tgt }) { return lampShield(api, s, src, tgt); },
+  },
+  comprehension: {
+    name: 'Comprehension', zh: '悟', kind: 'buff',
+    desc: (n) => `It learns by watching: takes ${n}% less damage from your Attacks for every Attack you already played this turn (at most 60%).`,
+    mulAttack(api, s, { src, tgt }) {
+      if (s.owner.isPlayer || tgt !== s.owner || !src || !src.isPlayer || api.c.phase !== 'player') return 1;
+      const seen = api.c.turnPlays.filter((r) => r.tags.includes('attack')).length;
+      return 1 - Math.min(0.6, (s.n / 100) * seen);
+    },
+  },
+  flourish: {
+    name: 'Flourishing', zh: '滋长', kind: 'buff',
+    desc: (n) => `At the start of its turn, gains ${n} Might. Kill it young.`,
+    onOwnerTurnStart(api, s) { if (!s.owner.isPlayer) api.apply(s.owner, 'might', s.n, { src: s.owner }); },
+  },
+  plagiarize: {
+    name: 'Plagiarism', zh: '剽窃', kind: 'buff',
+    desc: (n) => `Whenever you play an Attack, it copies the form: +${n} Might (at most 8). Whenever you play a Skill, it forgets one: −1 Might.`,
+    onCardPlayed(api, s, { def }) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive) return;
+      const m = e.st.might || 0;
+      if (def.type === 'attack' && m < 8) api.apply(e, 'might', Math.min(s.n, 8 - m), { src: e });
+      else if (def.type === 'skill' && m > 0) api.apply(e, 'might', -1, { src: e });
+    },
+  },
+  examForce: {
+    name: 'Question of Force', zh: '问力', kind: 'buff',
+    desc: (n) => `Examination: play at least ${n} Attacks this turn. Pass and it is Exposed through your next turn; fail and it gains 3 Might. Then it asks of Form.`,
+    onTurnEnd(api, s) { examine(api, s, 'attack', 'examForm'); },
+  },
+  examForm: {
+    name: 'Question of Form', zh: '问形', kind: 'buff',
+    desc: (n) => `Examination: play at least ${n} Skills this turn. Pass and it is Exposed through your next turn; fail and it gains 3 Might. Then it asks of Force.`,
+    onTurnEnd(api, s) { examine(api, s, 'skill', 'examForce'); },
+  },
+  lawMeasure: {
+    name: 'Law of Measure', zh: '量律', kind: 'buff',
+    desc: (n) => `While it lives, once you have played 3 cards in a turn, your techniques cost ${n} more.`,
+    modCost(api, s, inst, cost) { return !s.owner.isPlayer && api.c.phase === 'player' && api.c.turnPlays.length >= 3 ? cost + s.n : cost; },
+  },
+  dueProcess: {
+    name: 'Due Process', zh: '循律', kind: 'buff',
+    desc: (n) => `Whenever you apply a debuff to it, it gains ${n} Guard (grows with its realm).`,
+    onStatusApplied(api, s, { e, key, n, src }) {
+      if (s.owner.isPlayer || e !== s.owner || !e.alive || !(n > 0) || !src || !src.isPlayer) return;
+      if (STATUSES[key] && STATUSES[key].kind === 'debuff') api.guard(s.n, e);
+    },
+  },
+  precedent: {
+    name: 'Precedent', zh: '判例', kind: 'buff',
+    desc: (n) => `While it lives, the first card you play each turn sets precedent: cards of any other type cost ${n} more that turn.`,
+    modCost(api, s, inst, cost) {
+      const first = api.c.turnPlays[0];
+      if (s.owner.isPlayer || api.c.phase !== 'player' || !first) return cost;
+      const t = CARD_TYPES[inst.id];
+      return t && t !== 'curse' && t !== first.tags[0] ? cost + s.n : cost;
+    },
+  },
+  lawIron: {
+    name: 'Law of Brittle Iron', zh: '脆铁律', kind: 'buff',
+    desc: (n) => `While in force, you gain ${n}% less Guard. At the end of the round the law inverts into Dull Blades.`,
+    modGuard(api, s, g) { return s.owner.isPlayer ? g : g * (1 - s.n / 100); },
+    onRoundEnd(api, s) { invertLaw(s, 'lawBlade'); },
+  },
+  lawBlade: {
+    name: 'Law of Dull Blades', zh: '钝刃律', kind: 'buff',
+    desc: (n) => `While in force, your Attacks deal ${n}% less damage. At the end of the round the law inverts into Brittle Iron.`,
+    mulAttack(api, s, { src }) { return !s.owner.isPlayer && src && src.isPlayer ? 1 - s.n / 100 : 1; },
+    onRoundEnd(api, s) { invertLaw(s, 'lawIron'); },
+  },
+  domainMire: {
+    name: 'Domain of Mire', zh: '泥沼域', kind: 'buff',
+    desc: (n) => `While it lives, you draw ${n} fewer card(s) each turn.`,
+    onTurnStart(api, s) { if (!s.owner.isPlayer) api.c.nextDraw -= s.n; },
+  },
+  domainStill: {
+    name: 'Domain of Stillness', zh: '止水域', kind: 'buff',
+    desc: (n) => `While it lives, every OTHER foe takes ${n}% less damage from you.`,
+    mulAttack(api, s, { src, tgt }) { return stillShield(s, src, tgt); },
+    mulDamage(api, s, { src, tgt }) { return stillShield(s, src, tgt); },
+  },
+  boundary: {
+    name: 'Boundary Line', zh: '界线', kind: 'buff',
+    desc: () => 'Until you have played an Attack this turn, your Attack techniques deal it no damage: the first one only crosses the line.',
+    mulAttack(api, s, { src, tgt }) {
+      if (s.owner.isPlayer || tgt !== s.owner || !src || !src.isPlayer || api.c.phase !== 'player') return 1;
+      return api.c.turnPlays.some((r) => r.tags.includes('attack')) ? 1 : 0;
+    },
+  },
+  claimed: {
+    name: 'Claimed Land', zh: '圈地', kind: 'buff',
+    desc: (n) => `Its attacks deal +${n} damage per hit (grows with its realm) for each Boundary Stone standing.`,
+    addAttack(api, s, { src }) {
+      if (s.owner.isPlayer || src !== s.owner) return 0;
+      return api.enemies().filter((x) => x.id === 'boundary_stone').length * s.n * s.owner.dmgMul;
+    },
+  },
+  karmaReflect: {
+    name: 'Retribution', zh: '报应', kind: 'buff',
+    desc: (n) => `Karma is proportional: whenever your Attacks wound it, you suffer the same share of YOUR Max HP, times ${n}%. Killing it by Attacks alone costs up to ${n}% of your Max HP (Guard absorbs it).`,
+    onEnemyHpLost(api, s, { e, n, src, attack }) {
+      if (s.owner.isPlayer || e !== s.owner || !attack || !src || !src.isPlayer) return;
+      const share = Math.max(0, n + Math.min(0, e.hp)) / e.maxHp; // overkill does not count
+      const back = Math.ceil(share * api.p.maxHp * (s.n / 100));
+      if (back > 0) api.damage(api.p, back, { raw: true, src: s.owner });
+    },
+  },
+  causeBound: {
+    name: 'Cause and Effect', zh: '因果', kind: 'buff',
+    desc: (n) => `Every Attack technique you aim at it is written down as an Effect. At the start of its turn it repays each Effect as ${n} damage (grows with its realm).`,
+    onCardPlayed(api, s, { def, target }) {
+      if (s.owner.isPlayer || !s.owner.alive || def.type !== 'attack' || target !== s.owner) return;
+      s.owner.st.effectDue = (s.owner.st.effectDue || 0) + 1;
+      api.log({ k: 'status', to: s.owner.uid, key: 'effectDue', n: s.owner.st.effectDue, d: 1 });
+    },
+  },
+  effectDue: {
+    name: 'Effect', zh: '果', kind: 'buff',
+    desc: (n) => `${n} Effect(s) owed, repaid as damage to you at the start of its turn.`,
+    onOwnerTurnStart(api, s) {
+      const e = s.owner;
+      if (e.isPlayer) return;
+      delete e.st.effectDue;
+      api.say(`${e.name} repays cause with effect.`);
+      api.damage(api.p, (e.st.causeBound || 3) * s.n, { src: e });
+    },
+  },
+  doomclock: {
+    name: 'Appointed Hour', zh: '定时', kind: 'buff',
+    desc: (n) => `${n} more toll(s), then the Appointed Hour falls on you.`,
+  },
+  threadbound: {
+    name: 'Fate Threads', zh: '命缕', kind: 'buff',
+    desc: (n) => `Whenever one of its Fate Threads is cut, it loses ${n}% of its max HP.`,
+    onEnemyDeath(api, s, { e }) {
+      const o = s.owner;
+      if (o.isPlayer || !o.alive || e.id !== 'fate_thread') return;
+      api.say('A thread is cut. The loom shudders.');
+      api.damage(o, Math.ceil((o.maxHp * s.n) / 100), { raw: true, pierce: true });
+    },
   },
 };

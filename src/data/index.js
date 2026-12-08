@@ -5,7 +5,7 @@ import { BLOOD } from './cards/blood.js';
 import { TIME } from './cards/time.js';
 import { SOUL } from './cards/soul.js';
 import { FORTUNE } from './cards/fortune.js';
-import { STATUSES } from './statuses.js';
+import { STATUSES, bindStatusCards } from './statuses.js';
 import { REALMS, bindCards } from './realms.js';
 import { PATHS, SPIRITS } from './paths.js';
 import { RELICS } from './relics.js';
@@ -14,13 +14,15 @@ import { ENEMIES, ENCOUNTERS } from './enemies.js';
 import { CONFLUENCES } from './confluences.js';
 import { EVENTS as EVENTS1 } from './events.js';
 import { EVENTS2 } from './events2.js';
+import { EVENTS3 } from './events3.js';
 import { PILLS, PILL_LIST, PILL_TIER_REALM } from './pills.js';
 
-const EVENTS = [...EVENTS1, ...EVENTS2];
+const EVENTS = [...EVENTS1, ...EVENTS2, ...EVENTS3];
 
 export const CARD_LIST = [...NEUTRAL, ...SWORD, ...BLOOD, ...TIME, ...SOUL, ...FORTUNE];
 export const CARDS = Object.fromEntries(CARD_LIST.map((c) => [c.id, c]));
 bindCards(CARDS);
+bindStatusCards(CARDS);
 
 export { PILLS, PILL_LIST, PILL_TIER_REALM };
 export {
