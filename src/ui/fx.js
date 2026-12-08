@@ -1,5 +1,6 @@
 // Visual effects: floating numbers, banners, shakes, ink bursts, breakthrough spectacle.
 import { h, sleep } from './dom.js';
+import { t, isZh } from '../i18n.js';
 
 export const fxState = { fast: false, reduce: false };
 const T = (ms) => (fxState.fast ? ms * 0.45 : ms);
@@ -79,8 +80,8 @@ export async function breakthroughFX(realm, perfect) {
     h('div.bt-ring.r1'), h('div.bt-ring.r2'), h('div.bt-ring.r3'),
     h('canvas.bt-sparks'),
     h('div.bt-glyph', null, realm.glyph),
-    h('div.bt-name', null, h('span.zh', null, realm.zh), h('span.en', null, realm.name)),
-    perfect ? h('div.bt-perfect', null, 'Perfect Breakthrough · 圆满') : null,
+    h('div.bt-name', null, h('span.zh', null, realm.zh), h('span.en', null, isZh() ? '' : realm.name)),
+    perfect ? h('div.bt-perfect', null, t('Perfect Breakthrough · 圆满')) : null,
   );
   L.appendChild(el);
   if (!fxState.reduce) sparks(el.querySelector('canvas'), perfect);
@@ -113,7 +114,7 @@ function sparks(canvas, perfect) {
 }
 
 export async function confluenceFX(name, zh) {
-  const el = h('div.conf-fx', null, h('div.conf-zh', null, zh), h('div.conf-en', null, name), h('div.conf-label', null, 'Confluence'));
+  const el = h('div.conf-fx', null, h('div.conf-zh', null, zh), h('div.conf-en', null, name), h('div.conf-label', null, t('Confluence')));
   layer().appendChild(el);
   await sleep(T(1300));
   el.classList.add('out');

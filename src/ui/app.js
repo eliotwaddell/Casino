@@ -6,7 +6,7 @@ import { GLOSSARY } from './glossary.js';
 import { cardTooltipHTML, renderCard } from './cardview.js';
 import { setSound, setMusic, sfx } from './audio.js';
 import { fxState } from './fx.js';
-import { setLang, t } from '../i18n.js';
+import { setLang, t, tn, ct, tx, kwEntry } from '../i18n.js';
 
 export const App = {
   meta: null,
@@ -75,19 +75,19 @@ function topBar(run) {
   const hp = c ? c.player.hp : run.hp;
   const maxHp = c ? c.player.maxHp : run.maxHp;
   return h('header.topbar', null,
-    h('div.tb-realm', { 'data-tip': 'txt:' + encodeURIComponent(`<b>${R.name} ${R.zh}</b><br>${R.lore}<br><i>${R.power}</i><br>Cultivation ×${R.potency}`) },
-      h('span.seal', null, R.glyph), h('span.tb-rn', null, h('b', null, R.name), h('small', null, `Realm ${R.n} · ×${R.potency}`))),
-    h('div.tb-stat.hp', { 'data-tip': 'txt:' + encodeURIComponent('Your life. If it reaches 0, this life ends — and the Page remembers.') }, h('i', null, '命'), `${hp}/${maxHp}`),
-    h('div.tb-stat.stones', { 'data-tip': 'txt:' + encodeURIComponent('Spirit stones — the currency of cultivators.') }, h('i', null, '◈'), String(run.stones + (c ? c.stonesGain : 0))),
+    h('div.tb-realm', { 'data-tip': 'txt:' + encodeURIComponent(`<b>${tn(R)} ${tn(R) === R.zh ? '' : R.zh}</b><br>${ct('realms', R.id, 'lore', R.lore)}<br><i>${ct('realms', R.id, 'power', R.power)}</i><br>${t('Cultivation')} ×${R.potency}`) },
+      h('span.seal', null, R.glyph), h('span.tb-rn', null, h('b', null, tn(R)), h('small', null, `${t('Realm {n}', { n: R.n })} · ×${R.potency}`))),
+    h('div.tb-stat.hp', { 'data-tip': 'txt:' + encodeURIComponent(t('Your life. If it reaches 0, this life ends — and the Page remembers.')) }, h('i', null, '命'), `${hp}/${maxHp}`),
+    h('div.tb-stat.stones', { 'data-tip': 'txt:' + encodeURIComponent(t('Spirit stones — the currency of cultivators.')) }, h('i', null, '◈'), String(run.stones + (c ? c.stonesGain : 0))),
     h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, h('i.eye', null, '目'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
-    run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(`Renown ${run.renown} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy ${run.infamy} — black markets open to you at 2+, righteous avengers hunt you at 3+.`) }, h('span.ren', null, '义' + run.renown), h('span.inf', null, '魔' + run.infamy)) : null,
+    run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(t('Renown {r} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy {i} — black markets open to you at 2+, righteous avengers hunt you at 3+.', { r: run.renown, i: run.infamy })) }, h('span.ren', null, '义' + run.renown), h('span.inf', null, '魔' + run.infamy)) : null,
     h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, RELICS[id] ? RELICS[id].glyph : '?'))),
     run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, '律') : null,
     run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, '域') : null,
-    run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed: ${PATHS[run.daoSeed].name}. Play ${PATHS[run.daoSeed].name} techniques to build Insight; it Blossoms in battle.`) }, PATHS[run.daoSeed].zh) : null,
+    run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(t('Dao Seed: {p}. Play {p} techniques to build Insight; it Blossoms in battle.', { p: tn(PATHS[run.daoSeed]) })) }, PATHS[run.daoSeed].zh) : null,
     h('div.tb-spacer'),
-    h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: 'Deck (D)' }, h('span', null, '卷'), String(run.deck.length)),
-    h('button.tb-btn', { onclick: () => showMenu(), title: 'Menu (Esc)' }, '☰'),
+    h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: t('Deck (D)') }, h('span', null, '卷'), String(run.deck.length)),
+    h('button.tb-btn', { onclick: () => showMenu(), title: t('Menu (Esc)') }, '☰'),
   );
 }
 
@@ -98,7 +98,7 @@ export function modal(content, opts = {}) {
     h('div.modal', { class: opts.cls || '' },
       opts.title ? h('div.modal-title', null, opts.title) : null,
       content,
-      opts.locked ? null : h('button.modal-close', { onclick: closeModal, 'aria-label': 'Close' }, '×')));
+      opts.locked ? null : h('button.modal-close', { onclick: closeModal, 'aria-label': t('Close') }, '×')));
   document.body.appendChild(m);
   App.overlay = m;
   return m;
@@ -112,27 +112,27 @@ export function showDeck(cards, title, run, opts = {}) {
     return (order[da.type] - order[db.type]) || da.name.localeCompare(db.name);
   });
   const grid = h('div.card-grid', null, sorted.map((inst) => renderCard(inst, { run, discovered: App.meta.codex.confs, onClick: opts.onPick ? (i) => opts.onPick(i) : null })));
-  modal(h('div', null, cards.length ? grid : h('p.dim', null, 'Empty.')), { title: `${title} (${cards.length})`, cls: 'wide' });
+  modal(h('div', null, cards.length ? grid : h('p.dim', null, t('Empty.'))), { title: `${title} (${cards.length})`, cls: 'wide' });
 }
 
 function showMenu() {
   const run = App.run;
   modal(h('div.menu-list', null,
-    h('button.btn', { onclick: () => { closeModal(); } }, 'Resume'),
+    h('button.btn', { onclick: () => { closeModal(); } }, t('Resume')),
     h('button.btn', { onclick: () => { closeModal(); App.view = 'settings'; App.returnTo = 'run'; render(); } }, t('Settings')),
-    h('button.btn', { onclick: () => { closeModal(); showChronicle(run); } }, 'This life so far'),
-    h('button.btn', { onclick: () => { closeModal(); save(); App.view = 'title'; render(); } }, 'Save & return to title'),
+    h('button.btn', { onclick: () => { closeModal(); showChronicle(run); } }, t('This life so far')),
+    h('button.btn', { onclick: () => { closeModal(); save(); App.view = 'title'; render(); } }, t('Save & return to title')),
     h('button.btn.danger', { onclick: () => {
-      if (!confirm('Abandon this life? It will end as a death and be written on the Page.')) return;
+      if (!confirm(t('Abandon this life? It will end as a death and be written on the Page.'))) return;
       closeModal();
       import('../core/run.js').then((R) => { R.abandonRun(App.run); App.view = 'run'; render(); });
-    } }, 'Abandon this life'),
-    h('p.dim.small', null, `Seed ${run.seed}${run.daily ? ' · Daily ' + run.daily : ''} · Life ${run.lifeNo}${run.scrutiny ? ' · Scrutiny ' + run.scrutiny : ''}`),
-  ), { title: 'Pause' });
+    } }, t('Abandon this life')),
+    h('p.dim.small', null, `${t('Seed')} ${run.seed}${run.daily ? ' · ' + t('Daily') + ' ' + run.daily : ''} · ${t('Life {n}', { n: run.lifeNo })}${run.scrutiny ? ' · ' + t('Scrutiny') + ' ' + run.scrutiny : ''}`),
+  ), { title: t('Pause') });
 }
 
 export function showChronicle(run) {
-  modal(h('div.chronicle', null, run.chronicle.slice().reverse().map((e) => h('p', null, h('span.seal.sm', null, REALMS[e.realm - 1].glyph), ' ', e.text))), { title: 'Chronicle of this life' });
+  modal(h('div.chronicle', null, run.chronicle.slice().reverse().map((e) => h('p', null, h('span.seal.sm', null, REALMS[e.realm - 1].glyph), ' ', tx(e.text)))), { title: t('Chronicle of this life') });
 }
 
 // ------------------------------------------------------------ tooltips
@@ -140,22 +140,25 @@ let tipEl = null;
 function tipBox() { if (!tipEl) { tipEl = h('div#tooltip'); tipEl.id = 'tooltip'; document.body.appendChild(tipEl); } return tipEl; }
 export function hideTip() { if (tipEl) tipEl.classList.remove('on'); }
 
+/** "<b>Name</b> <span class=zh>名</span>" in English; just "<b>名</b>" in Chinese */
+export function named(o) { const n = tn(o); return n === o.name ? `<b>${o.name}</b> <span class="zh">${o.zh || ''}</span>` : `<b>${n}</b>`; }
+
 export function tipHTML(key) {
   if (!key) return '';
   const [kind, ...rest] = key.split(':');
   const arg = rest.join(':');
   switch (kind) {
     case 'txt': return decodeURIComponent(arg);
-    case 'kw': return `<b>${arg}</b><br>${GLOSSARY[arg] || ''}`;
-    case 'relic': { const r = RELICS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}<br><i class="dim">${r.rarity}</i>` : ''; }
-    case 'law': { const r = LAWS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
-    case 'domain': { const r = DOMAINS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
-    case 'const': { const r = CONSTITUTIONS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
-    case 'status': { const [k, n] = arg.split(':'); const s = STATUSES[k]; return s ? `<b>${s.name}</b> <span class="zh">${s.zh}</span><br>${s.desc(Number(n))}` : ''; }
-    case 'spirit': { const [k, n] = arg.split(':'); const s = SPIRITS[k]; return s ? `<b>${s.name}</b> (power ${n})<br>${s.desc(Number(n))}<br><i class="dim">Acts at the end of your turn.</i>` : ''; }
-    case 'conf': return arg.split(',').map((id) => { const cf = CONFLUENCES.find((x) => x.id === id); return cf ? `<b>${cf.name}</b> <span class="zh">${cf.zh}</span><br>${cf.hint}<br><i>${cf.text}</i>` : ''; }).join('<hr>');
+    case 'kw': { const e = kwEntry(arg, GLOSSARY); return e ? `<b>${e.name}</b><br>${e.text}` : ''; }
+    case 'relic': { const r = RELICS[arg]; return r ? `${named(r)}<br>${ct('relics', arg, 'text', r.text)}<br><i class="dim">${t(r.rarity)}</i>` : ''; }
+    case 'law': { const r = LAWS[arg]; return r ? `${named(r)}<br>${ct('laws', arg, 'text', r.text)}` : ''; }
+    case 'domain': { const r = DOMAINS[arg]; return r ? `${named(r)}<br>${ct('domains', arg, 'text', r.text)}` : ''; }
+    case 'const': { const r = CONSTITUTIONS[arg]; return r ? `${named(r)}<br>${ct('constitutions', arg, 'text', r.text)}` : ''; }
+    case 'status': { const [k, n] = arg.split(':'); const s = STATUSES[k]; return s ? `${named({ name: s.name, zh: ct('statuses', k, 'name', s.zh) })}<br>${ct('statuses', k, 'desc', s.desc)(Number(n))}` : ''; }
+    case 'spirit': { const [k, n] = arg.split(':'); const s = SPIRITS[k]; return s ? `<b>${tn(s)}</b> (${t('power {n}', { n })})<br>${ct('spirits', k, 'desc', s.desc)(Number(n))}<br><i class="dim">${t('Acts at the end of your turn.')}</i>` : ''; }
+    case 'conf': return arg.split(',').map((id) => { const cf = CONFLUENCES.find((x) => x.id === id); return cf ? `${named(cf)}<br>${ct('confluences', id, 'hint', cf.hint)}<br><i>${ct('confluences', id, 'text', cf.text)}</i>` : ''; }).join('<hr>');
     case 'card': { const [id, up] = arg.split('+'); return cardTooltipHTML({ id, up: up || null }); }
-    default: { const k = decodeURIComponent(key); return GLOSSARY[k] ? `<b>${k}</b><br>${GLOSSARY[k]}` : ''; }
+    default: { const e = kwEntry(decodeURIComponent(key), GLOSSARY); return e ? `<b>${e.name}</b><br>${e.text}` : ''; }
   }
 }
 
@@ -200,7 +203,7 @@ function installKeys() {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.key === 'Escape') { if (App.overlay) { closeModal(); return; } }
     if (App.overlay) return;
-    if ((e.key === 'd' || e.key === 'D') && App.view === 'run' && App.run && App.run.screen !== 'combat') { showDeck(App.run.deck, 'Deck', App.run); return; }
+    if ((e.key === 'd' || e.key === 'D') && App.view === 'run' && App.run && App.run.screen !== 'combat') { showDeck(App.run.deck, t('Deck'), App.run); return; }
     for (const fn of keyHandlers) fn(e);
   });
 }
