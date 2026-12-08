@@ -160,6 +160,56 @@ export const ENEMIES = {
     opening: ['brew'], pattern: ['hurl', 'brew', 'hurl', 'hurl'],
     moves: { brew: { name: 'Brew Imps', intent: 'summon', summon: 'furnace_imp' }, hurl: { name: 'Hurl Poison Pill', intent: 'attackDebuff', dmg: 9, debuff: { bleed: 3 } } },
   },
+  // -- Golden Hearth, second wave: the forge fights back --
+  bellows_imp: {
+    name: 'Bellows Imp', zh: '鼓风魅', glyph: '鼓', hp: [26, 30], st: { backdraft: 2 },
+    lore: 'Born in a forge-bellows. Every flurry of motion near it is air for its fire: play fewer, heavier techniques.',
+    moves: { puff: { name: 'Hot Breath', intent: A, dmg: 6, w: 2 }, stoke: { name: 'Stoke Itself', intent: 'defendBuff', guard: 6, st: { might: 1 }, w: 1 } },
+  },
+  anneal_golem: {
+    name: 'Annealed Bronze Golem', zh: '淬铜傀', glyph: '铜', hp: [34, 38], st: { annealing: 3 },
+    lore: 'Each blow it survives tempers it further. Break it early, or not at all.',
+    pattern: ['hammer', 'hammer', 'quench'],
+    moves: { hammer: { name: 'Bronze Hammer', intent: A, dmg: 8 }, quench: { name: 'Quench', intent: 'attackDefend', dmg: 5, guard: 6 } },
+  },
+  tong_apprentice: {
+    name: 'Tong-Bearing Apprentice', zh: '持钳学徒', glyph: '钳', hp: [30, 34], st: { tongs: 2 },
+    lore: 'A smith\'s apprentice who learned to hold the hot iron of other people\'s techniques.',
+    moves: { pincer: { name: 'Pincer', intent: A, dmg: 4, hits: 2, w: 2 }, scorch: { name: 'Scorch', intent: 'attackDebuff', dmg: 6, debuff: { frail: 1 }, w: 1 } },
+  },
+  anvil_sage: {
+    name: 'Smith of the Ninth Anvil', zh: '九砧铸师', glyph: '砧', hp: [94, 100], elite: true,
+    lore: 'He forges blades that walk. Kill the smith and the half-made blades cool where they stand.',
+    opening: ['forge'], pattern: ['hammer', 'temper', 'forge', 'hammer'],
+    moves: {
+      forge: { name: 'Forge a Living Blade', intent: 'summon', summon: 'living_blade' },
+      hammer: { name: 'Anvil Blow', intent: A, dmg: 13 },
+      temper: { name: 'Temper the Edge', intent: 'defendBuff', guard: 12, stAll: { might: 2 } },
+    },
+  },
+  living_blade: {
+    name: 'Living Blade', zh: '活刃', glyph: '刃', hp: [14, 16], minion: true, st: { bristle: 4 },
+    moves: { cut: { name: 'Cut', intent: A, dmg: 6 } },
+  },
+  slag_titan: {
+    name: 'Slag Titan', zh: '熔渣巨人', glyph: '渣', hp: [104, 110], elite: true,
+    lore: 'A furnace that walked away from its master. It smelts what you have already used and grows on the slag.',
+    pattern: ['smelt', 'slam', 'pour'],
+    moves: {
+      smelt: {
+        name: 'Smelt Your Technique', intent: S, st: { might: 1 },
+        fn(api, e) {
+          const pool = api.c.discard.filter((x) => !x.temp);
+          if (!pool.length) return;
+          api.exhaustCard(api.rng.pick(pool));
+          api.apply(e, 'might', 2, { src: e });
+          api.say('The Titan smelts one of your spent techniques away for this battle, and grows on the slag.');
+        },
+      },
+      slam: { name: 'Slag Slam', intent: A, dmg: 11 },
+      pour: { name: 'Pour Molten Slag', intent: 'attackDebuff', dmg: 4, hits: 3, debuff: { frail: 1 } },
+    },
+  },
   trib_furnace: {
     name: 'Heart-Fire Furnace', zh: '心火炉', glyph: '炉', hp: 225, boss: true,
     title: 'Fourth Tribulation', lore: 'You sealed your dantian into a furnace. Heaven lights it from the inside.',
@@ -211,6 +261,43 @@ export const ENEMIES = {
     name: 'Drowned Soldier', zh: '溺卒', glyph: '卒', hp: [14, 16], minion: true,
     moves: { stab: { name: 'Rusted Spear', intent: A, dmg: 5 } },
   },
+  // -- Lantern Soul, second wave: the souls that walk without bodies --
+  lantern_shade: {
+    name: 'Shadow Under the Lantern', zh: '灯下影', glyph: '影', hp: [32, 36], st: { shadowing: 3 },
+    lore: 'Your soul is lit; this is the shadow it casts. It strikes as hard as you just struck.',
+    pattern: ['mimic', 'mimic', 'veil'],
+    moves: { mimic: { name: 'Mimic Your Blow', intent: A, dmg: 7 }, veil: { name: 'Fold Into Shade', intent: 'attackDefend', dmg: 4, guard: 6 } },
+  },
+  unbodied_ghost: {
+    name: 'Unbodied Ghost', zh: '无身鬼', glyph: '无', hp: [34, 38], st: { unbodied: 50 },
+    lore: 'Fists pass through it. Fire, spirits and bleeding wounds do not.',
+    moves: { chill: { name: 'Grave Chill', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 }, w: 1 }, rake: { name: 'Hollow Rake', intent: A, dmg: 9, w: 2 } },
+  },
+  soul_binder: {
+    name: 'Soul-Binding Hermit', zh: '缚魂隐者', glyph: '缚', hp: [34, 38], st: { soulbond: 2 },
+    lore: 'He keeps the souls of drowned travellers on threads. Kill the souls and he feeds on them; kill him and they go free.',
+    opening: ['bind'], pattern: ['lash', 'lash', 'bind'],
+    onDeath(api) { for (const o of api.enemies()) if (o.id === 'bound_soul') { o.alive = false; o.hp = 0; api.log({ k: 'death', uid: o.uid }); } api.say('The bound souls are set free.'); },
+    moves: { bind: { name: 'Bind a Soul', intent: 'summon', summon: 'bound_soul', guard: 6 }, lash: { name: 'Soul Lash', intent: A, dmg: 8 } },
+  },
+  bound_soul: {
+    name: 'Bound Soul', zh: '缚魂', glyph: '魄', hp: [10, 12], minion: true,
+    moves: { grasp: { name: 'Desperate Grasp', intent: A, dmg: 5 } },
+  },
+  lamp_warden: {
+    name: 'Warden of Ten Thousand Lamps', zh: '万灯守', glyph: '守', hp: [88, 94], elite: true, st: { lampLit: 50 },
+    lore: 'Each lamp it keeps is a soul it refuses to let rest. While a lamp burns, the warden is hard to touch.',
+    opening: ['light'], pattern: ['toll', 'snuff', 'toll', 'light'],
+    moves: {
+      light: { name: 'Light the Lamps', intent: 'summon', summon: ['soul_lamp', 'soul_lamp'] },
+      toll: { name: 'Toll for the Dead', intent: A, dmg: 14 },
+      snuff: { name: 'Snuff Your Wick', intent: 'attackDebuff', dmg: 8, debuff: { exposed: 1 } },
+    },
+  },
+  soul_lamp: {
+    name: 'Soul Lamp', zh: '魂盏', glyph: '盏', hp: [12, 14], minion: true,
+    moves: { flare: { name: 'Flare', intent: A, dmg: 4 } },
+  },
   trib_lantern: {
     name: 'Soul-Extinguishing Wind', zh: '灭魂风', glyph: '风', hp: 240, boss: true,
     title: 'Fifth Tribulation', lore: 'Your soul is lit. Heaven sends the wind that blows out lamps.',
@@ -250,6 +337,33 @@ export const ENEMIES = {
     name: 'Seed-Devouring Worm', zh: '噬种蠕', glyph: '蠕', hp: [156, 162], elite: true, st: { regrow: 6 },
     moves: { devour: { name: 'Devour Insight', intent: 'attackDebuff', dmg: 10, w: 2, fn(api) { api.c.insight = Math.max(0, api.c.insight - 2); } }, burrow: { name: 'Burrow', intent: D, guard: 18, w: 1 } },
   },
+  // -- Dao Seed, second wave: foes that understand --
+  sutra_ape: {
+    name: 'Ape Who Listened at the Sutra Hall', zh: '听经猿', glyph: '猿', hp: [46, 50], st: { comprehension: 20 },
+    lore: 'Three hundred years beneath the lecture-hall window. It learns every blow by the second time it sees one.',
+    moves: { pound: { name: 'Enlightened Fist', intent: A, dmg: 10, w: 2 }, sit: { name: 'Sit in Stillness', intent: 'defendBuff', guard: 10, st: { might: 1 }, w: 1 } },
+  },
+  dao_sprout: {
+    name: 'Sprout of a Stolen Dao', zh: '窃道芽', glyph: '芽', hp: [34, 38], st: { flourish: 2 },
+    lore: 'Someone else\'s Dao Seed, dropped on fertile ground. Every turn it is left alone it grows a little more certain.',
+    pattern: ['lash', 'lash', 'root'],
+    moves: { lash: { name: 'Tendril Lash', intent: A, dmg: 5 }, root: { name: 'Take Root', intent: 'attackDefend', dmg: 3, guard: 8 } },
+  },
+  plagiarist: {
+    name: 'Plagiarist of the Hundred Schools', zh: '百家窃者', glyph: '窃', hp: [40, 44], st: { plagiarize: 1 },
+    lore: 'He owns no technique of his own; he wears yours. Show him only forms, and he forgets.',
+    pattern: ['forms', 'forms', 'study'],
+    moves: { forms: { name: 'Borrowed Forms', intent: A, dmg: 2, hits: 3 }, study: { name: 'Study You', intent: 'defendBuff', guard: 10, st: { might: 1 } } },
+  },
+  dao_examiner: {
+    name: 'Examiner of the Seed', zh: '道试官', glyph: '试', hp: [140, 148], elite: true, st: { examForce: 2 },
+    lore: 'Every turn it asks a question — of Force, then of Form. Answer, and it opens itself to you. Fail, and it marks you down.',
+    pattern: ['ponder', 'rebuke', 'rebuke'],
+    moves: {
+      ponder: { name: 'Ponder Your Answer', intent: 'defendBuff', guard: 14, st: { might: 1 } },
+      rebuke: { name: 'Rebuke', intent: A, dmg: 7, hits: 2 },
+    },
+  },
   trib_seed: {
     name: 'Your Unwritten Reflection', zh: '无字之影', glyph: '影', hp: 265, boss: true,
     title: 'Sixth Tribulation', lore: 'When the Dao takes root, Heaven shows you the one who will strangle it: yourself.',
@@ -282,6 +396,32 @@ export const ENEMIES = {
       horn: { name: 'Horn of Justice', intent: A, dmg: 14 },
       verdict: { name: 'Verdict', intent: 'attackDebuff', dmg: 8, debuff: { exposed: 2, frail: 1 } },
       law: { name: 'Proclaim Law', intent: 'defendBuff', guard: 22, st: { might: 3, ward: 1 } },
+    },
+  },
+  // -- Law Bearer, second wave: the clerks of the Ordinance --
+  measure_clerk: {
+    name: 'Clerk of the Measured Hand', zh: '量律书吏', glyph: '量', hp: [44, 48], st: { lawMeasure: 1 },
+    lore: 'Its law is moderation. Three techniques a turn are permitted; every one beyond is taxed.',
+    moves: { tally: { name: 'Tally Stroke', intent: A, dmg: 8, w: 2 }, stamp: { name: 'Stamp of Measure', intent: 'attackDebuff', dmg: 6, debuff: { frail: 1 }, w: 1 } },
+  },
+  due_bailiff: {
+    name: 'Bailiff of Due Process', zh: '循律捕快', glyph: '捕', hp: [56, 60], st: { dueProcess: 4 },
+    lore: 'Every curse you lay on it is filed, stamped, and answered with a wall of procedure. Strike it plainly.',
+    pattern: ['cudgel', 'cudgel', 'summons'],
+    moves: { cudgel: { name: 'Lawful Cudgel', intent: A, dmg: 8 }, summons: { name: 'Serve a Summons', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 } } },
+  },
+  precedent_judge: {
+    name: 'Judge of Precedent', zh: '判例官', glyph: '判', hp: [42, 46], st: { precedent: 1 },
+    lore: 'Whatever you do first, it rules, is what you must keep doing. Commit, or pay for changing your mind.',
+    moves: { gavel: { name: 'Gavel', intent: A, dmg: 4, hits: 2, w: 2 }, ruling: { name: 'Binding Ruling', intent: 'defendBuff', guard: 10, st: { might: 1 }, w: 1 } },
+  },
+  inverted_magistrate: {
+    name: 'Magistrate of the Inverted Law', zh: '反律判官', glyph: '反', hp: [150, 158], elite: true, st: { lawIron: 40 },
+    lore: 'It proclaims one law, then its opposite. Under Brittle Iron, strike; under Dull Blades, brace.',
+    pattern: ['decree', 'sentence'],
+    moves: {
+      decree: { name: 'Proclaim the Law', intent: 'defendBuff', guard: 18, st: { might: 2 } },
+      sentence: { name: 'Sentence', intent: A, dmg: 10, hits: 2 },
     },
   },
   trib_law: {
@@ -334,6 +474,37 @@ export const ENEMIES = {
       collapse: { name: 'Collapse', intent: A, dmg: 5, hits: 4 },
     },
   },
+  // -- Domain Lord, second wave: small worlds with their own rules --
+  mire_banner: {
+    name: 'Banner of the Drowned Domain', zh: '沉泽旗', glyph: '旗', hp: [56, 60], st: { domainMire: 1 },
+    lore: 'A war-banner still planted in a domain that sank. Where it stands, the ground pulls at your hands.',
+    moves: { sweep: { name: 'Banner Sweep', intent: A, dmg: 6, hits: 2, w: 2 }, sink: { name: 'Sink', intent: 'attackDebuff', dmg: 8, debuff: { sapped: 1 }, w: 1 } },
+  },
+  still_pagoda: {
+    name: 'Pagoda of Still Water', zh: '止水塔', glyph: '塔', hp: [58, 64], st: { domainStill: 40 },
+    lore: 'Its domain makes every other thing in it calm and hard to wound. It is not itself protected. Topple it first.',
+    pattern: ['toll', 'toll', 'settle'],
+    moves: { toll: { name: 'Still Bell', intent: A, dmg: 12 }, settle: { name: 'Settle the Waters', intent: 'defendBuff', guard: 12, stAll: { might: 1 } } },
+  },
+  boundary_warden: {
+    name: 'Warden of the Boundary Stone', zh: '界碑守', glyph: '碑', hp: [58, 62], st: { boundary: 1 },
+    lore: 'Nothing crosses its line twice in a turn without permission. The first blow only finds the border.',
+    moves: { spear: { name: 'Border Spear', intent: A, dmg: 13, w: 2 }, wall: { name: 'Raise the Wall', intent: D, guard: 14, w: 1 } },
+  },
+  cartographer: {
+    name: 'Cartographer of Stolen Lands', zh: '窃地图师', glyph: '图', hp: [230, 240], elite: true, st: { claimed: 5 },
+    lore: 'It does not conquer. It surveys, plants a stone, and the land is simply its. Every stone it plants makes it stronger.',
+    opening: ['plant'], pattern: ['survey', 'plant', 'annex'],
+    moves: {
+      plant: { name: 'Plant a Boundary Stone', intent: 'summon', summon: 'boundary_stone', guard: 12 },
+      survey: { name: 'Survey', intent: 'attackDebuff', dmg: 12, debuff: { exposed: 1 } },
+      annex: { name: 'Annex', intent: A, dmg: 6, hits: 3 },
+    },
+  },
+  boundary_stone: {
+    name: 'Boundary Stone', zh: '界石', glyph: '石', hp: [30, 34], minion: true,
+    moves: { stand: { name: 'Stand', intent: D, guard: 6 } },
+  },
   trib_domain: {
     name: 'The Sky That Falls', zh: '塌天', glyph: '天', hp: 320, boss: true,
     title: 'Eighth Tribulation', lore: 'You wrote a small world of your own. Heaven answers by dropping its own world on top of it.',
@@ -379,6 +550,45 @@ export const ENEMIES = {
       strike: { name: 'Your Old Technique', intent: A, dmg: 7, hits: 2 },
       resent: { name: 'Why Did You Live?', intent: 'attackDebuff', dmg: 16, debuff: { sapped: 2 } },
     },
+  },
+  // -- Fate Severer, second wave: karma, causality, threads --
+  karma_mirror: {
+    name: 'Mirror of Retribution', zh: '报应镜', glyph: '镜', hp: [106, 112], st: { karmaReflect: 30 },
+    lore: 'Whatever wound you open in it opens a little in you. Spirits, bleeding and Guard are cleaner ways to break a mirror.',
+    moves: { glare: { name: 'Reflected Glare', intent: A, dmg: 15, w: 2 }, polish: { name: 'Polish the Surface', intent: 'defendBuff', guard: 14, st: { might: 1 }, w: 1 } },
+  },
+  causality_weaver: {
+    name: 'Weaver of Cause and Effect', zh: '因果织者', glyph: '因', hp: [92, 98], st: { causeBound: 4 },
+    lore: 'Each technique you aim at it is a cause. It always arrives at the effect.',
+    moves: { thread: { name: 'Pull the Thread', intent: A, dmg: 8, hits: 2, w: 2 }, knot: { name: 'Tie a Knot', intent: X, debuff: { frail: 2, sapped: 1 }, guard: 10, w: 1 } },
+  },
+  doom_herald: {
+    name: 'Herald of the Appointed Hour', zh: '定时使', glyph: '时', hp: [94, 100],
+    lore: 'It announces the hour of your death, three times. On the fourth toll it delivers it.',
+    ai(api, e) {
+      const k = ['toll', 'toll', 'toll', 'hour'][e.hist.length % 4];
+      const left = 3 - (e.hist.length % 4);
+      if (left > 0) e.st.doomclock = left; else delete e.st.doomclock;
+      return k;
+    },
+    moves: {
+      toll: { name: 'Toll the Hour', intent: 'attackDefend', dmg: 8, guard: 10 },
+      hour: { name: 'The Appointed Hour', intent: A, dmg: 32 },
+    },
+  },
+  fate_loom: {
+    name: 'Loom of Ten Thousand Threads', zh: '万缕命机', glyph: '机', hp: [330, 340], elite: true, st: { threadbound: 10 },
+    lore: 'It weaves fates for a living. Its own fate is in the threads: cut them and it unravels.',
+    opening: ['spin'], pattern: ['reel', 'knot', 'spin', 'reel'],
+    moves: {
+      spin: { name: 'Spin Fate Threads', intent: 'summon', summon: ['fate_thread', 'fate_thread'], guard: 14 },
+      reel: { name: 'Reel You In', intent: A, dmg: 32 },
+      knot: { name: 'Knot of Fate', intent: 'attackDebuff', dmg: 9, debuff: { sapped: 2 } },
+    },
+  },
+  fate_thread: {
+    name: 'Fate Thread', zh: '命线', glyph: '线', hp: [30, 34], minion: true,
+    moves: { tug: { name: 'Tug', intent: A, dmg: 6, w: 2 }, bind: { name: 'Bind', intent: X, debuff: { frail: 1 }, w: 1 } },
   },
   trib_scribe: {
     name: 'The Heavenly Scribe', zh: '天书吏', glyph: '书', hp: 380, boss: true, st: { ward: 2 },
@@ -432,10 +642,22 @@ export const ENCOUNTERS = [
   { battle: [['mud_wolf', 'mud_wolf'], ['bandit'], ['moths', 'mud_wolf'], ['enforcer']], hard: [['bandit', 'moths'], ['enforcer', 'mud_wolf']], elite: [['boar_king'], ['rogue_disciple']] },
   { battle: [['river_serpent', 'venom_toad'], ['outer_disciple', 'mist_thief'], ['venom_toad', 'venom_toad'], ['outer_disciple', 'river_serpent']], elite: [['twin_blade', 'twin_blade'], ['croc']] },
   { battle: [['stone_ape', 'jade_scorpion'], ['sect_hunter', 'sect_hunter'], ['jade_scorpion', 'jade_scorpion', 'stone_ape']], elite: [['bone_monk'], ['thunder_hawk']] },
-  { battle: [['pill_golem', 'furnace_imp'], ['alchemist', 'pill_golem'], ['furnace_imp', 'furnace_imp', 'alchemist']], elite: [['cauldron'], ['demon_alchemist']] },
-  { battle: [['wailing_ghost', 'soul_eater'], ['lantern_thief', 'wailing_ghost'], ['soul_eater', 'lantern_thief']], elite: [['rival_bai'], ['ghost_general']] },
-  { battle: [['heart_demon', 'illusion_fox'], ['dao_beast', 'heart_demon'], ['illusion_fox', 'illusion_fox', 'dao_beast']], elite: [['sect_elder'], ['seed_devourer']] },
-  { battle: [['law_enforcer', 'chain_warden'], ['gravity_beast', 'law_enforcer'], ['chain_warden', 'chain_warden', 'gravity_beast']], elite: [['law_qilin'], ['gaze_enforcer', 'law_enforcer']] },
-  { battle: [['domain_wraith', 'void_crane'], ['star_devourer', 'domain_wraith'], ['void_crane', 'void_crane', 'star_devourer']], elite: [['rival_bai2'], ['domain_lord']] },
-  { battle: [['fate_spider', 'scribe_hand'], ['ledger_guard', 'fate_spider'], ['scribe_hand', 'scribe_hand', 'ledger_guard']], elite: [['karmic_avatar'], ['former_self']] },
+  { battle: [['pill_golem', 'furnace_imp'], ['alchemist', 'pill_golem'], ['furnace_imp', 'furnace_imp', 'alchemist'],
+    ['bellows_imp', 'anneal_golem'], ['tong_apprentice', 'pill_golem'], ['anneal_golem', 'tong_apprentice'], ['bellows_imp', 'alchemist']],
+    elite: [['cauldron'], ['demon_alchemist'], ['anvil_sage'], ['slag_titan']] },
+  { battle: [['wailing_ghost', 'soul_eater'], ['lantern_thief', 'wailing_ghost'], ['soul_eater', 'lantern_thief'],
+    ['lantern_shade', 'wailing_ghost'], ['unbodied_ghost', 'lantern_thief'], ['soul_binder', 'unbodied_ghost'], ['lantern_shade', 'soul_binder']],
+    elite: [['rival_bai'], ['ghost_general'], ['lamp_warden']] },
+  { battle: [['heart_demon', 'illusion_fox'], ['dao_beast', 'heart_demon'], ['illusion_fox', 'illusion_fox', 'dao_beast'],
+    ['sutra_ape', 'dao_sprout'], ['plagiarist', 'heart_demon'], ['dao_sprout', 'plagiarist'], ['sutra_ape', 'illusion_fox']],
+    elite: [['sect_elder'], ['seed_devourer'], ['dao_examiner']] },
+  { battle: [['law_enforcer', 'chain_warden'], ['gravity_beast', 'law_enforcer'], ['chain_warden', 'chain_warden', 'gravity_beast'],
+    ['measure_clerk', 'due_bailiff'], ['precedent_judge', 'chain_warden'], ['due_bailiff', 'gravity_beast'], ['precedent_judge', 'law_enforcer']],
+    elite: [['law_qilin'], ['gaze_enforcer', 'law_enforcer'], ['inverted_magistrate']] },
+  { battle: [['domain_wraith', 'void_crane'], ['star_devourer', 'domain_wraith'], ['void_crane', 'void_crane', 'star_devourer'],
+    ['mire_banner', 'boundary_warden'], ['still_pagoda', 'void_crane'], ['still_pagoda', 'domain_wraith'], ['boundary_warden', 'star_devourer']],
+    elite: [['rival_bai2'], ['domain_lord'], ['cartographer']] },
+  { battle: [['fate_spider', 'scribe_hand'], ['ledger_guard', 'fate_spider'], ['scribe_hand', 'scribe_hand', 'ledger_guard'],
+    ['karma_mirror', 'fate_spider'], ['causality_weaver', 'doom_herald'], ['doom_herald', 'scribe_hand'], ['karma_mirror', 'causality_weaver']],
+    elite: [['karmic_avatar'], ['former_self'], ['fate_loom']] },
 ];
