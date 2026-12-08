@@ -44,14 +44,14 @@ Fortune 运 (Omens/luck; manipulated odds) · Neutral 气.
 
 ## Status
 Playable end to end in the browser (serve repo root statically, open index.html). 5 paths (Sword, Blood, Time, Soul,
-Fortune), 9 realms + tribulations, Laws/Domains/Dao Seed, ~24 Confluences, ~53 events, ~35 relics, meta (Ink,
-Recollections, unlocks, Scrutiny 0–9, Codex, Chronicle, achievements, sovereign titles, daily trial), both endings.
-370 tests green. UI verified in Chromium at 1366×800 and 390×844 (title → life → death → new life; realm 7–9 combat,
-market, summit, Sovereign and Tear-the-Ledger endings) with zero runtime errors.
+Fortune), 9 realms + tribulations, Laws/Domains/Dao Seed, ~24 Confluences, ~71 events, ~47 relics, 16 pills, ~80 foes,
+meta (Ink, Recollections, unlocks, Scrutiny 0–9, Codex, Chronicle, achievements, titles, daily trial), both endings.
+Full Simplified Chinese (Settings → language). 471 tests green. UI verified in Chromium at 1366×800 and 390×844.
 Dev: `?dev=1` shows the dev panel. Engine bot is importable in-page from `/tools/bot.js` for fast-forward testing.
+Repo: github.com/eliotwaddell/casino (`main`). Playable build: hosted artifact (republish with publish_files).
 
-Next (Phase 4): balance (late realms easier than mid), Simplified Chinese content pass, more events/relics per realm,
-consumable pills, audio polish, art pass on enemy medallions.
+Next: watch bot win-rate after late-realm content (sovereigns rose 6→14/400); cap summons for anvil sage, soul binder,
+cartographer, loom; realm-3 wall; audio polish; translate dev panel.
 
 ## Log
 - Phase 1: identity, engine skeleton, seeded RNG, combat, run/map, meta. Bot + sim + curve tools.
@@ -74,3 +74,9 @@ consumable pills, audio polish, art pass on enemy medallions.
 - Simplified Chinese: `src/locales/content.zh.js` (+ `events.zh.js`, `events2.zh.js`, `strings.zh.js`) overlays all content by
   kind+id; UI strings in `src/locales/zh.js`. Helpers in `src/i18n.js`: `t()`, `tn()`/`tz()` names, `ct(kind,id,field,en)`,
   `tx()` for dynamic English strings (templates with {0}). New content needs zh entries — `tests/i18n.test.js` enforces it.
+- Phase 4 (balance/pills/art/zh): per-realm `foeHp`/`bossHp` curve; 16 pills in 3 tiers (src/data/pills.js);
+  50-plays-per-turn cap (TURN_PLAY_CAP). Art: game-icons.net silhouettes (CC BY 3.0, see CREDITS.md) mapped in
+  src/ui/art-map.js; regenerate src/ui/icons.js with `node tools/build-icons.mjs <@iconify-json/game-icons icons.json>`
+  (fails on unknown names). Hanzi hidden in English unless Settings → show Chinese. zh overlay: src/locales/*.zh.js
+  via `ct/tn/tx` in src/i18n.js; tests/i18n.test.js fails for any content lacking a zh entry. In-page confirmDialog
+  (hosted artifact blocks alert/confirm/prompt). Phone hand overlaps to fit.
