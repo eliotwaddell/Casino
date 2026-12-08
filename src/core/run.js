@@ -1,0 +1,719 @@
+// Run (one life) flow. The run is plain JSON. Every exported action mutates the run; the UI saves afterwards.
+import {
+  CARDS, CARD_LIST, RELICS, REALMS, ENCOUNTERS, ENEMIES, ORIGINS, CONSTITUTIONS, LAWS, DOMAINS, PATHS, EVENTS, CONFLUENCES,
+} from '../data/index.js';
+import { Rng, makeRngState, newSeed } from './rng.js';
+import { createCombat, combatResult } from './combat.js';
+import { scrutinyMods } from './meta.js';
+
+export const RUN_VERSION = 1;
+const STREAMS = ['map', 'combat', 'loot', 'event', 'misc'];
+
+export function rng(run, stream) { return new Rng(run.rng[stream]); }
+export function stoneFactor(run) { return 1 + 0.35 * (run.realm - 1); }
+export function realmDef(run) { return REALMS[run.realm - 1]; }
+
+// ---------------------------------------------------------------- creation
+export function newRun(meta, o = {}) {
+  const seed = o.seed || newSeed();
+  const run = {
+    v: RUN_VERSION, seed, daily: o.daily || null, created: Date.now(),
+    origin: o.origin || 'orphan', constitution: o.constitution || 'common_root', scrutiny: o.scrutiny || 0,
+    lifeNo: (meta.lives || 0) + 1, livesBefore: meta.lives || 0,
+    hp: 0, maxHp: 0, stones: 0, gaze: 0, renown: 0, infamy: 0,
+    deck: [], relics: [], realm: 1, map: null, screen: 'map',
+    combat: null, reward: null, event: null, market: null, rest: null, prompt: null, breakthrough: null, end: null,
+    law: null, domain: null, daoSeed: null,
+    confFound: [], flags: {}, future: [], paths: {},
+    unlockedPaths: (meta.unlocked && meta.unlocked.paths) || ['sword', 'blood'],
+    stats: { kills: 0, elites: 0, tribs: 0, dmg: 0, maxHit: 0, plays: 0, battles: 0, events: 0, perfect: 0, cardsTaken: 0, removed: 0, stonesEarned: 0, killedRival: 0, forbidden: 0 },
+    chronicle: [], rng: {}, uidc: 1, rerolls: 0,
+    recall: meta.unlocked && meta.unlocked.recollections ? { ...meta.unlocked.recollections } : {},
+    pastLife: (meta.pastLives || [])[0] || null,
+  };
+  for (const s of STREAMS) run.rng[s] = makeRngState(seed + ':' + s);
+  const O = ORIGINS[run.origin];
+  const C = CONSTITUTIONS[run.constitution];
+  run.maxHp = O.hp + ((C.run && C.run.maxHp) || 0) + (C.run && C.run.maxHpPerLife ? Math.min(40, C.run.maxHpPerLife * run.livesBefore) : 0);
+  run.hp = run.maxHp;
+  run.stones = O.stones + (run.recall.market_memory ? 40 : 0);
+  for (const id of O.deck) addCardToDeck(run, id);
+  if (O.relic) run.relics.push(O.relic);
+  if (O.path) run.paths[O.path] = 3;
+  const mods = scrutinyMods(run.scrutiny);
+  if (mods.startCurse) addCardToDeck(run, 'curse_demon');
+  if (mods.startGaze) run.gaze = mods.startGaze;
+  if (run.recall.heirloom) {
+    const pool = Object.entries(RELICS).filter(([id, r]) => r.rarity === 'common' && !run.relics.includes(id)).map(([id]) => id);
+    run.relics.push(rng(run, 'loot').pick(pool));
+  }
+  if (run.recall.rerolls) run.rerolls = 1;
+  chronicle(run, `Life ${run.lifeNo} begins: ${O.name}.`);
+  genMap(run);
+  run.screen = o.remembered && run.recall.remembered_technique ? 'remember' : 'map';
+  if (run.screen === 'remember') run.rememberOptions = o.remembered;
+  return run;
+}
+
+export function chronicle(run, text) { run.chronicle.push({ realm: run.realm, text }); if (run.chronicle.length > 80) run.chronicle.shift(); }
+
+export function addCardToDeck(run, id, up = null) {
+  const inst = { uid: run.uidc++, id, up };
+  run.deck.push(inst);
+  const p = CARDS[id].path;
+  if (p && p !== 'neutral' && p !== 'curse') run.paths[p] = (run.paths[p] || 0) + 1;
+  return inst;
+}
+export function removeCardFromDeck(run, uid) {
+  const i = run.deck.findIndex((c) => c.uid === uid);
+  if (i >= 0) run.deck.splice(i, 1);
+}
+
+export function rememberTechnique(run, id) {
+  if (id) { addCardToDeck(run, id); chronicle(run, `You remember a technique from a former life: ${CARDS[id].name}.`); }
+  run.rememberOptions = null;
+  run.screen = 'map';
+}
+
+// ---------------------------------------------------------------- map
+const NODE_W = { battle: 42, event: 26, elite: 11, market: 8, rest: 9, secret: 6 };
+
+export function genMap(run) {
+  const R = realmDef(run);
+  const r = rng(run, 'map');
+  const layers = [];
+  const n = R.layers;
+  for (let li = 0; li < n; li++) {
+    const width = li === 0 && run.realm === 1 ? 2 : r.chance(0.5) ? 3 : 2;
+    const layer = [];
+    for (let i = 0; i < width; i++) {
+      let type;
+      if (run.realm === 1 && li === 0) type = 'battle';
+      else {
+        type = r.weighted(Object.keys(NODE_W), (k) => {
+          if (k === 'elite' && li === 0) return 0;
+          if (k === 'secret' && run.realm < 2) return 0;
+          if ((k === 'rest' || k === 'market') && li === 0) return 2;
+          if (k === 'rest' && li === n - 1) return 30;
+          return NODE_W[k];
+        });
+      }
+      layer.push({ type, i, li, done: false });
+    }
+    // avoid all-identical layers
+    if (layer.length > 1 && layer.every((x) => x.type === layer[0].type) && li > 0) layer[1].type = layer[0].type === 'event' ? 'battle' : 'event';
+    layers.push(layer);
+  }
+  // final layer before the tribulation guarantees a rest or market
+  const last = layers[n - 1];
+  if (!last.some((x) => x.type === 'rest' || x.type === 'market')) last[r.int(last.length)].type = 'rest';
+  // links: each node links to 1-2 nodes in the next layer
+  for (let li = 0; li < n - 1; li++) {
+    const a = layers[li], b = layers[li + 1];
+    for (const node of a) {
+      const pos = node.i / Math.max(1, a.length - 1);
+      const target = Math.round(pos * (b.length - 1));
+      const links = new Set([target]);
+      if (r.chance(0.55)) links.add(Math.max(0, Math.min(b.length - 1, target + (r.chance(0.5) ? 1 : -1))));
+      node.links = [...links];
+    }
+    // ensure every b node reachable
+    for (const bn of b) if (!a.some((x) => x.links.includes(bn.i))) a[Math.min(a.length - 1, Math.round((bn.i / Math.max(1, b.length - 1)) * (a.length - 1)))].links.push(bn.i);
+  }
+  for (const node of layers[n - 1]) node.links = [0];
+  // Heaven's Gaze: enforcers replace a battle
+  if (run.gaze >= 30) {
+    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
+    if (cands.length) r.pick(cands).type = 'enforcer';
+  }
+  // Infamy / Renown ambushers
+  if (run.infamy >= 3 && run.realm >= 3) {
+    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
+    if (cands.length) { const nd = r.pick(cands); nd.type = 'ambush'; nd.hunter = 'righteous_avenger'; }
+  }
+  if (run.renown >= 3 && run.realm >= 3) {
+    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
+    if (cands.length) { const nd = r.pick(cands); nd.type = 'ambush'; nd.hunter = 'demon_assassin'; }
+  }
+  run.map = { layers, pos: null, trib: { done: false } };
+}
+
+export function availableNodes(run) {
+  const m = run.map;
+  if (!m) return [];
+  if (!m.pos) return m.layers[0].map((n) => ({ li: 0, i: n.i }));
+  const cur = m.layers[m.pos.li][m.pos.i];
+  if (m.pos.li >= m.layers.length - 1) return [{ li: 'trib', i: 0 }];
+  return cur.links.map((i) => ({ li: m.pos.li + 1, i }));
+}
+
+export function chooseNode(run, li, i) {
+  if (run.screen !== 'map') return false;
+  const avail = availableNodes(run);
+  if (!avail.some((a) => a.li === li && a.i === i)) return false;
+  // forced future events (consequences) trigger before the node
+  const forced = run.future.find((f) => f.realm <= run.realm && !f.done);
+  if (li === 'trib') { enterTribulation(run); return true; }
+  run.map.pos = { li, i };
+  const node = run.map.layers[li][i];
+  node.done = true;
+  if (forced) { forced.done = true; forced.then = { li, i }; startEvent(run, forced.event); return true; }
+  enterNode(run, node);
+  return true;
+}
+
+function enterNode(run, node) {
+  switch (node.type) {
+    case 'battle': return startEncounter(run, 'battle');
+    case 'elite': return startEncounter(run, 'elite');
+    case 'enforcer': return startCombat(run, ['gaze_enforcer'], 'elite', { enforcer: true });
+    case 'ambush': return startCombat(run, [node.hunter], 'elite', { ambush: true });
+    case 'event': return startEvent(run, pickEvent(run, false));
+    case 'secret': return startEvent(run, pickEvent(run, true));
+    case 'market': return openMarket(run);
+    case 'rest': run.rest = { done: false }; run.screen = 'rest'; return;
+    default: throw new Error('node ' + node.type);
+  }
+}
+
+// ---------------------------------------------------------------- combat
+export function startEncounter(run, kind) {
+  const enc = ENCOUNTERS[run.realm - 1];
+  const r = rng(run, 'map');
+  let pool = kind === 'elite' ? enc.elite : enc.battle;
+  if (kind === 'battle' && run.stats.battles >= 2 && enc.hard) pool = pool.concat(enc.hard);
+  const last = run.flags.lastEnc;
+  let grp = r.pick(pool);
+  if (pool.length > 1 && JSON.stringify(grp) === last) grp = r.pick(pool);
+  run.flags.lastEnc = JSON.stringify(grp);
+  startCombat(run, grp, kind);
+}
+
+export function enterTribulation(run) {
+  const R = realmDef(run);
+  run.map.trib.active = true;
+  startCombat(run, [R.tribulation], 'boss');
+}
+
+export function startCombat(run, enemies, kind, extra = {}) {
+  const mods = scrutinyMods(run.scrutiny);
+  let hpMul = mods.hpMul;
+  let dmgMul = mods.dmgMul;
+  if (kind === 'elite') hpMul *= mods.eliteMul;
+  if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300); }
+  else hpMul *= 1 + run.gaze / 700;
+  const C = CONSTITUTIONS[run.constitution];
+  const c = createCombat({
+    deck: run.deck, hp: run.hp, maxHp: run.maxHp, realm: run.realm, relics: run.relics, law: run.law,
+    domain: run.domain, constitution: run.constitution, daoSeed: run.daoSeed, gaze: run.gaze,
+    lives: run.livesBefore, scrutiny: run.scrutiny, enemies, kind, rng: run.rng.combat.slice(), hpMul, dmgMul,
+    flags: { stones: run.stones, insightNeeded: run.recall.deeper_insight ? 5 : 7, kills: run.stats.kills, spiritMaxBonus: 0 },
+  });
+  void C;
+  if (kind === 'boss' && run.gaze >= 60) {
+    for (const e of c.enemies) if (e.boss) e.st.thunder = Math.round(2 * e.dmgMul);
+  }
+  run.combat = c;
+  run.combatMeta = { kind, enemies, ...extra };
+  const seen = run.flags.enemiesSeen || (run.flags.enemiesSeen = []);
+  for (const id of enemies) if (!seen.includes(id)) seen.push(id);
+  run.screen = 'combat';
+}
+
+/** Called once the combat phase is won or lost. */
+export function finishCombat(run) {
+  const c = run.combat;
+  if (!c || (c.phase !== 'won' && c.phase !== 'lost')) return;
+  const res = combatResult(c);
+  run.rng.combat = c.rng.slice();
+  const kind = run.combatMeta.kind;
+  run.stats.dmg += res.stats.dmg;
+  run.stats.maxHit = Math.max(run.stats.maxHit, res.stats.maxHit);
+  run.stats.plays += res.stats.plays;
+  run.stats.battles++;
+  run.gaze = clampGaze(run.gaze + Math.round(res.gazeGain));
+  run.stones = Math.max(0, run.stones + res.stonesGain);
+  for (const id of res.confFound) if (!run.confFound.includes(id)) { run.confFound.push(id); chronicle(run, `Discovered the Confluence "${CONFLUENCES.find((x) => x.id === id).name}".`); }
+  run.newConfs = res.confFound;
+  run.lastCombat = { stats: res.stats, enemies: run.combatMeta.enemies, kind, turns: res.stats.turns };
+  if (!res.won) {
+    run.hp = 0;
+    const killer = c.enemies.find((e) => e.alive) || c.enemies[0];
+    run.deathBy = killer ? ENEMIES[killer.id].name : 'Heaven';
+    run.combat = null;
+    return endLife(run, 'death');
+  }
+  run.maxHp = res.maxHp;
+  run.hp = Math.min(res.hp, run.maxHp);
+  const killed = c.enemies.filter((e) => !e.alive).length;
+  run.stats.kills += killed;
+  if (kind === 'elite') run.stats.elites++;
+  if (run.combatMeta.enemies.some((id) => ENEMIES[id].rival)) { run.stats.killedRival++; run.flags.rivalDefeated = (run.flags.rivalDefeated || 0) + 1; chronicle(run, 'You defeated Bai Zhaoyang, the Ledger\'s chosen.'); run.gaze = clampGaze(run.gaze + 6); }
+  // after-combat healing relics
+  for (const id of run.relics) {
+    const h = RELICS[id] && RELICS[id].run && RELICS[id].run.afterCombatHeal;
+    if (h) run.hp = Math.min(run.maxHp, run.hp + Math.round(h * realmDef(run).potency * scrutinyMods(run.scrutiny).healMul));
+  }
+  const after = run.combatMeta.after;
+  run.combat = null;
+  if (kind === 'boss') {
+    if (run.combatMeta.enemies[0] === 'the_ledger') return endLife(run, 'transcend');
+    return beginBreakthrough(run);
+  }
+  makeReward(run, kind, after);
+}
+
+export function clampGaze(g) { return Math.max(0, Math.min(100, g)); }
+
+// ---------------------------------------------------------------- rewards
+function relicStoneMul(run) {
+  let m = 1;
+  for (const id of run.relics) { const r = RELICS[id] && RELICS[id].run; if (r && r.stoneMul) m *= r.stoneMul; }
+  return m * scrutinyMods(run.scrutiny).stoneMul;
+}
+
+export function makeReward(run, kind, after = {}) {
+  const r = rng(run, 'loot');
+  const f = stoneFactor(run);
+  const base = kind === 'elite' ? r.range(30, 40) : kind === 'boss' ? r.range(60, 75) : r.range(14, 22);
+  const stones = Math.round(base * f * relicStoneMul(run));
+  run.stones += stones;
+  run.stats.stonesEarned += stones;
+  let extra = 0;
+  if (after.stones) { extra = Math.round(after.stones * f); run.stones += extra; }
+  if (after.purge) { run.deck = run.deck.filter((c) => CARDS[c.id].path !== 'curse'); chronicle(run, 'Purged your afflictions.'); }
+  const rw = { kind, stones: stones + extra, cards: rollCardChoices(run, kind), relic: null, cardTaken: false, relicTaken: false, purged: !!after.purge };
+  if (kind === 'elite' || after.relic) rw.relic = after.relic || rollRelic(run, kind === 'elite' ? null : 'rare');
+  run.reward = rw;
+  run.screen = 'reward';
+}
+
+export function rewardChoices(run) {
+  let n = 3;
+  const C = CONSTITUTIONS[run.constitution];
+  if (C.run && C.run.rewardChoices) n = C.run.rewardChoices;
+  return n;
+}
+
+export function rollCardChoices(run, kind = 'battle', opts = {}) {
+  const r = rng(run, 'loot');
+  const n = opts.n || rewardChoices(run);
+  const out = [];
+  const paths = run.unlockedPaths.filter((p) => PATHS[p]);
+  for (let k = 0; k < n * 4 && out.length < n; k++) {
+    const rar = opts.rarity || rollRarity(r, kind);
+    let path;
+    const roll = r.next();
+    if (opts.path) path = opts.path;
+    else if (roll < 0.18) path = 'neutral';
+    else if (roll < 0.33) path = r.pick(paths);
+    else path = r.weighted(paths, (p) => 1 + (run.paths[p] || 0) * 2);
+    const pool = CARD_LIST.filter((c) => c.path === path && c.rarity === rar && (c.realm || 1) <= run.realm + (opts.sealedOk ? 2 : 0) && !out.includes(c.id));
+    if (!pool.length) continue;
+    const pick = r.weighted(pool, (c) => ((c.realm || 1) >= run.realm - 1 ? 2 : 1));
+    out.push(pick.id);
+  }
+  return out;
+}
+
+function rollRarity(r, kind) {
+  const x = r.next();
+  if (kind === 'boss') return x < 0.5 ? 'rare' : 'uncommon';
+  if (kind === 'elite') return x < 0.17 ? 'rare' : x < 0.6 ? 'uncommon' : 'common';
+  return x < 0.07 ? 'rare' : x < 0.4 ? 'uncommon' : 'common';
+}
+
+export function rollRelic(run, rarity, pathBias = true) {
+  const r = rng(run, 'loot');
+  const rar = rarity || (r.next() < 0.5 ? 'common' : r.next() < 0.75 ? 'uncommon' : 'rare');
+  let pool = Object.entries(RELICS).filter(([id, x]) => x.rarity === rar && !run.relics.includes(id) && (!x.path || run.unlockedPaths.includes(x.path)));
+  if (!pool.length) pool = Object.entries(RELICS).filter(([id, x]) => ['common', 'uncommon', 'rare'].includes(x.rarity) && !run.relics.includes(id));
+  if (!pool.length) return null;
+  const pick = r.weighted(pool, ([, x]) => (pathBias && x.path && run.paths[x.path] ? 3 : 1));
+  return pick[0];
+}
+
+export function takeRewardCard(run, id) {
+  const rw = run.reward;
+  if (!rw || rw.cardTaken || !rw.cards.includes(id)) return false;
+  addCardToDeck(run, id);
+  rw.cardTaken = true;
+  run.stats.cardsTaken++;
+  return true;
+}
+export function rerollReward(run) {
+  const rw = run.reward;
+  if (!rw || rw.cardTaken || run.rerolls <= 0) return false;
+  run.rerolls--;
+  rw.cards = rollCardChoices(run, rw.kind);
+  return true;
+}
+export function takeRewardRelic(run) {
+  const rw = run.reward;
+  if (!rw || rw.relicTaken || !rw.relic) return false;
+  gainRelic(run, rw.relic);
+  rw.relicTaken = true;
+  return true;
+}
+export function gainRelic(run, id) {
+  if (!id || run.relics.includes(id)) return;
+  run.relics.push(id);
+  const R = RELICS[id];
+  chronicle(run, `Obtained the treasure ${R.name}.`);
+  if (R.run && R.run.maxHp) { run.maxHp += R.run.maxHp; run.hp += R.run.maxHp; }
+}
+export function leaveReward(run) {
+  const rw = run.reward;
+  run.reward = null;
+  if (rw && rw.next === 'newRealm') { run.screen = 'map'; return; }
+  returnToMap(run);
+}
+
+export function returnToMap(run) {
+  run.screen = 'map';
+  // pending scheduled future event as "then" from forced flow
+  const f = run.future.find((x) => x.done && x.then && !x.thenDone);
+  if (f) { f.thenDone = true; const node = run.map.layers[f.then.li][f.then.i]; enterNode(run, node); }
+}
+
+// ---------------------------------------------------------------- rest (seclusion)
+export function restAction(run, action, arg) {
+  if (run.screen !== 'rest' || run.rest.done) return false;
+  const mods = scrutinyMods(run.scrutiny);
+  if (action === 'heal') {
+    const h = Math.round(run.maxHp * 0.3 * mods.healMul);
+    run.hp = Math.min(run.maxHp, run.hp + h);
+    run.rest.done = true; run.rest.result = `You recover ${h} HP.`;
+  } else if (action === 'refine') {
+    run.prompt = { kind: 'refine', count: 1, back: 'rest', source: 'rest' };
+    run.screen = 'prompt';
+    return true;
+  } else if (action === 'contemplate') {
+    const main = mainPath(run) || 'neutral';
+    run.rest.done = true;
+    run.reward = { kind: 'contemplate', stones: 0, cards: rollCardChoices(run, 'elite', { path: main }), relic: null, cardTaken: false, relicTaken: false };
+    run.screen = 'reward';
+    return true;
+  }
+  return true;
+}
+export function leaveRest(run) { run.rest = null; returnToMap(run); }
+
+export function mainPath(run) {
+  let best = null, bv = 0;
+  for (const [p, v] of Object.entries(run.paths)) if (v > bv && PATHS[p]) { best = p; bv = v; }
+  return best;
+}
+
+// ---------------------------------------------------------------- deck prompts
+/** kinds: remove | refine | transform | duplicate */
+export function promptCandidates(run, kind) {
+  return run.deck.filter((c) => {
+    const d = CARDS[c.id];
+    if (kind === 'refine') return !c.up && d.upgrades;
+    if (kind === 'duplicate') return d.path !== 'curse';
+    if (kind === 'transform') return true;
+    return true;
+  });
+}
+
+export function resolvePrompt(run, uid, branch) {
+  const pr = run.prompt;
+  if (!pr) return false;
+  const inst = run.deck.find((c) => c.uid === uid);
+  if (uid != null && !inst) return false;
+  if (inst) {
+    const d = CARDS[inst.id];
+    if (pr.kind === 'remove') { removeCardFromDeck(run, uid); run.stats.removed++; }
+    else if (pr.kind === 'refine') {
+      if (inst.up || !d.upgrades) return false;
+      inst.up = branch === 'b' && d.upgrades.b && run.realm >= 3 ? 'b' : 'a';
+    } else if (pr.kind === 'transform') {
+      removeCardFromDeck(run, uid);
+      const r = rng(run, 'loot');
+      const pool = CARD_LIST.filter((c) => c.path !== 'curse' && c.rarity !== 'starter' && c.rarity !== 'special' && (c.realm || 1) <= run.realm && c.id !== inst.id && (c.path === 'neutral' || run.unlockedPaths.includes(c.path)));
+      addCardToDeck(run, r.pick(pool).id);
+    } else if (pr.kind === 'duplicate') { addCardToDeck(run, inst.id, inst.up); }
+  }
+  pr.count--;
+  if (pr.count > 0 && uid != null) return true;
+  run.prompt = null;
+  if (pr.back === 'rest') { run.rest.done = true; run.rest.result = inst ? `You refine ${CARDS[inst.id].name}.` : 'You sit in silence.'; run.screen = 'rest'; }
+  else if (pr.back === 'market') { run.screen = 'market'; }
+  else if (pr.back === 'event') { run.screen = 'event'; }
+  else returnToMap(run);
+  return true;
+}
+
+// ---------------------------------------------------------------- market
+export function priceOf(run, kind, rarity) {
+  const base = { card: { common: 45, uncommon: 70, rare: 120 }, relic: { common: 140, uncommon: 190, rare: 250, special: 300 } }[kind][rarity] || 100;
+  let p = base * (1 + 0.22 * (run.realm - 1));
+  for (const id of run.relics) { const d = RELICS[id] && RELICS[id].run && RELICS[id].run.discount; if (d) p *= 1 - d; }
+  if (run.renown >= 3) p *= 0.9;
+  return Math.round(p);
+}
+
+export function openMarket(run) {
+  const r = rng(run, 'loot');
+  const cards = [];
+  const ids = new Set();
+  for (let k = 0; k < 10 && cards.length < 5; k++) {
+    const opts = rollCardChoices(run, k < 2 ? 'elite' : 'battle', { n: 1 });
+    const id = opts[0];
+    if (!id || ids.has(id)) continue;
+    ids.add(id);
+    cards.push({ id, price: Math.round(priceOf(run, 'card', CARDS[id].rarity) * (0.85 + r.next() * 0.3)), sold: false });
+  }
+  const relics = [];
+  for (let k = 0; k < 2; k++) {
+    const id = rollRelic(run, k === 0 ? 'common' : r.chance(0.6) ? 'uncommon' : 'rare');
+    if (id && !relics.some((x) => x.id === id)) relics.push({ id, price: priceOf(run, 'relic', RELICS[id].rarity), sold: false });
+  }
+  run.market = { cards, relics, removePrice: Math.round((60 + 25 * (run.flags.removals || 0)) * (1 + 0.15 * (run.realm - 1))), removed: false, black: run.infamy >= 2 };
+  if (run.market.black) {
+    run.market.forbidden = { id: rng(run, 'loot').pick(['bl_life', 'defy_heaven', 'reverse_meridian', 'bl_undying', 'sw_severing'].filter((x) => CARDS[x])), price: Math.round(priceOf(run, 'card', 'rare') * 0.8), sold: false };
+  }
+  run.screen = 'market';
+}
+
+export function buy(run, kind, idx) {
+  const m = run.market;
+  if (!m) return false;
+  if (kind === 'card' || kind === 'forbidden') {
+    const it = kind === 'card' ? m.cards[idx] : m.forbidden;
+    if (!it || it.sold || run.stones < it.price) return false;
+    run.stones -= it.price; it.sold = true; addCardToDeck(run, it.id);
+    if (kind === 'forbidden') { run.gaze = clampGaze(run.gaze + 4); run.infamy++; }
+    return true;
+  }
+  if (kind === 'relic') {
+    const it = m.relics[idx];
+    if (!it || it.sold || run.stones < it.price) return false;
+    run.stones -= it.price; it.sold = true; gainRelic(run, it.id);
+    return true;
+  }
+  if (kind === 'remove') {
+    if (m.removed || run.stones < m.removePrice) return false;
+    run.stones -= m.removePrice; m.removed = true; run.flags.removals = (run.flags.removals || 0) + 1;
+    run.prompt = { kind: 'remove', count: 1, back: 'market' };
+    run.screen = 'prompt';
+    return true;
+  }
+  return false;
+}
+export function leaveMarket(run) { run.market = null; returnToMap(run); }
+
+// ---------------------------------------------------------------- events
+export function pickEvent(run, secret) {
+  const r = rng(run, 'event');
+  const seen = run.flags.seenEvents || (run.flags.seenEvents = []);
+  const pool = EVENTS.filter((ev) => {
+    if (!!ev.secret !== !!secret) return false;
+    if (ev.forced) return false;
+    const [a, b] = ev.realms || [1, 9];
+    if (run.realm < a || run.realm > b) return false;
+    if (seen.includes(ev.id) && ev.once !== false) return false;
+    if (ev.requires && !run.recall[ev.requires]) return false;
+    if (ev.cond && !ev.cond(run)) return false;
+    return true;
+  });
+  const ev = r.weighted(pool.length ? pool : EVENTS.filter((e) => e.id === 'ev_quiet_road'), (e) => e.weight || 1);
+  return ev.id;
+}
+
+export function startEvent(run, id) {
+  const ev = EVENTS.find((e) => e.id === id);
+  (run.flags.seenEvents || (run.flags.seenEvents = [])).push(id);
+  run.stats.events++;
+  run.event = { id, page: 'start', result: null, done: false, log: [] };
+  run.screen = 'event';
+  if (ev.onEnter) ev.onEnter(eventApi(run));
+}
+
+export function eventChoices(run) {
+  const ev = EVENTS.find((e) => e.id === run.event.id);
+  const pg = ev.pages[run.event.page];
+  const api = eventApi(run);
+  return pg.choices.map((ch, i) => ({ i, text: typeof ch.text === 'function' ? ch.text(api) : ch.text, hint: typeof ch.hint === 'function' ? ch.hint(api) : ch.hint, ok: !ch.cond || ch.cond(api) }));
+}
+export function eventText(run) {
+  const ev = EVENTS.find((e) => e.id === run.event.id);
+  const pg = ev.pages[run.event.page];
+  return typeof pg.text === 'function' ? pg.text(eventApi(run)) : pg.text;
+}
+
+export function chooseEvent(run, i) {
+  const ev = EVENTS.find((e) => e.id === run.event.id);
+  const pg = ev.pages[run.event.page];
+  const ch = pg.choices[i];
+  const api = eventApi(run);
+  if (!ch || (ch.cond && !ch.cond(api))) return false;
+  const out = ch.do ? ch.do(api) || {} : {};
+  if (run.screen === 'end') return true;
+  if (typeof out === 'string') { run.event.result = out; run.event.done = true; return true; }
+  if (out.goto) { run.event.page = out.goto; run.event.result = out.text || null; return true; }
+  if (out.fight) {
+    run.event.done = true;
+    startCombat(run, out.fight.enemies, out.fight.kind || 'battle', { after: out.fight.after || {} });
+    return true;
+  }
+  if (out.prompt) {
+    run.event.result = out.text || null;
+    run.event.done = true;
+    run.prompt = { kind: out.prompt, count: out.count || 1, back: 'event' };
+    run.screen = 'prompt';
+    return true;
+  }
+  if (out.reward) {
+    run.event = null;
+    run.reward = { kind: 'event', stones: 0, cards: out.reward.cards || [], relic: out.reward.relic || null, cardTaken: false, relicTaken: false };
+    run.screen = 'reward';
+    return true;
+  }
+  run.event.result = out.text || '…';
+  run.event.done = true;
+  return true;
+}
+export function leaveEvent(run) { run.event = null; returnToMap(run); }
+
+/** The API events use to touch the run. */
+export function eventApi(run) {
+  const api = {
+    run, realm: run.realm,
+    r: rng(run, 'event'),
+    flag: (k, v) => { if (v === undefined) return run.flags[k]; run.flags[k] = v; },
+    stones: (n) => { const v = Math.round(n * (n > 0 ? stoneFactor(run) : stoneFactor(run))); run.stones = Math.max(0, run.stones + v); return Math.abs(v); },
+    scaledStones: (n) => Math.round(n * stoneFactor(run)),
+    hasStones: (n) => run.stones >= Math.round(n * stoneFactor(run)),
+    hp: (n) => { const v = Math.round(n * realmDef(run).potency); run.hp = Math.max(1, Math.min(run.maxHp, run.hp + v)); return Math.abs(v); },
+    hpPct: (p) => { const v = Math.round(run.maxHp * p); run.hp = Math.max(1, Math.min(run.maxHp, run.hp + v)); return Math.abs(v); },
+    maxHp: (n) => { run.maxHp += n; run.hp = Math.max(1, Math.min(run.maxHp, run.hp + Math.max(0, n))); return n; },
+    gaze: (n) => { let g = n; for (const id of run.relics) { const x = RELICS[id] && RELICS[id].run; if (x && x.gazeMul && g > 0) g *= x.gazeMul; } const C = CONSTITUTIONS[run.constitution]; if (C.run && C.run.gazeMul && g > 0) g *= C.run.gazeMul; run.gaze = clampGaze(run.gaze + Math.round(g)); },
+    renown: (n) => { run.renown = Math.max(0, run.renown + n); },
+    infamy: (n) => { run.infamy = Math.max(0, run.infamy + n); },
+    card: (id, up) => { addCardToDeck(run, id, up); return CARDS[id].name; },
+    curse: (id) => { addCardToDeck(run, id); return CARDS[id].name; },
+    hasCard: (pred) => run.deck.some((c) => pred(CARDS[c.id], c)),
+    removeCard: (pred) => { const c = run.deck.find((x) => pred(CARDS[x.id], x)); if (c) removeCardFromDeck(run, c.uid); return c ? CARDS[c.id].name : null; },
+    randomCard: (opts = {}) => { const ids = rollCardChoices(run, opts.kind || 'elite', { n: 1, ...opts }); if (ids[0]) addCardToDeck(run, ids[0]); return ids[0] ? CARDS[ids[0]].name : null; },
+    cardChoices: (opts = {}) => rollCardChoices(run, opts.kind || 'elite', opts),
+    relic: (id) => { const rid = id || rollRelic(run); if (rid) gainRelic(run, rid); return rid ? RELICS[rid].name : null; },
+    rollRelic: (rar) => rollRelic(run, rar),
+    hasRelic: (id) => run.relics.includes(id),
+    schedule: (realm, event) => { run.future.push({ realm, event, done: false }); },
+    chronicle: (t) => chronicle(run, t),
+    mainPath: () => mainPath(run),
+    unlockPath: (p) => { if (!run.unlockedPaths.includes(p)) run.unlockedPaths.push(p); },
+    forbidden: () => { run.stats.forbidden++; },
+    deckSize: () => run.deck.length,
+    refineRandom: (n) => {
+      const pool = rng(run, 'event').shuffle(run.deck.filter((c) => !c.up && CARDS[c.id].upgrades));
+      const picked = pool.slice(0, n);
+      for (const c of picked) c.up = 'a';
+      return picked.length;
+    },
+    die: (cause) => { run.deathBy = cause; endLife(run, 'death'); },
+    pastLife: run.pastLife,
+  };
+  return api;
+}
+
+// ---------------------------------------------------------------- breakthrough
+export function beginBreakthrough(run) {
+  const R = realmDef(run);
+  run.stats.tribs++;
+  const perfect = R.perfect ? !!R.perfect.check(run) : false;
+  if (run.realm >= 9) {
+    run.breakthrough = { from: 9, to: 9, final: true, perfect: false };
+    run.screen = 'summit';
+    return;
+  }
+  const to = run.realm + 1;
+  const T = REALMS[to - 1];
+  const bt = { from: run.realm, to, perfect, choice: null, done: false };
+  // realm-specific choices
+  if (T.id === 'seed') bt.choice = { kind: 'seed', options: Object.entries(run.paths).filter(([p, v]) => v > 0 && PATHS[p] && p !== 'neutral').sort((a, b) => b[1] - a[1]).map(([p]) => p).slice(0, 4) };
+  if (T.id === 'law') bt.choice = { kind: 'law', options: pickFrom(run, LAWS, 3) };
+  if (T.id === 'domain') bt.choice = { kind: 'domain', options: pickFrom(run, DOMAINS, 3) };
+  if (bt.choice && bt.choice.kind === 'seed' && !bt.choice.options.length) bt.choice.options = ['sword'];
+  run.breakthrough = bt;
+  run.screen = 'breakthrough';
+}
+
+function pickFrom(run, table, n) {
+  const r = rng(run, 'loot');
+  const ids = Object.keys(table).filter((id) => !table[id].path || run.unlockedPaths.includes(table[id].path));
+  const chosen = [];
+  while (chosen.length < n && ids.length) {
+    const pick = r.weighted(ids, (id) => (table[id].path && run.paths[table[id].path] ? 1 + run.paths[table[id].path] : 2));
+    chosen.push(pick);
+    ids.splice(ids.indexOf(pick), 1);
+  }
+  return chosen;
+}
+
+export function completeBreakthrough(run, choiceId) {
+  const bt = run.breakthrough;
+  if (!bt || bt.done) return false;
+  if (bt.choice && !choiceId) return false;
+  if (bt.choice) {
+    if (!bt.choice.options.includes(choiceId)) return false;
+    if (bt.choice.kind === 'seed') run.daoSeed = choiceId;
+    if (bt.choice.kind === 'law') run.law = choiceId;
+    if (bt.choice.kind === 'domain') run.domain = choiceId;
+  }
+  bt.done = true;
+  run.realm = bt.to;
+  const T = realmDef(run);
+  const mods = scrutinyMods(run.scrutiny);
+  run.maxHp += T.maxHpGain;
+  run.hp = Math.min(run.maxHp, Math.max(run.hp, Math.round(run.hp + run.maxHp * mods.breakHeal)));
+  run.gaze = clampGaze(run.gaze + Math.round(applyGazeMul(run, bt.perfect ? 8 : 5)));
+  chronicle(run, `Broke through to ${T.name} (${T.zh})${bt.perfect ? ' — a Perfect Breakthrough' : ''}.`);
+  if (bt.perfect) run.stats.perfect++;
+  const rwRelic = bt.perfect ? rollRelic(run, rng(run, 'loot').chance(0.5) ? 'rare' : 'uncommon') : null;
+  genMap(run);
+  run.breakthrough = null;
+  run.reward = { kind: 'boss', stones: 0, cards: rollCardChoices(run, 'boss'), relic: rwRelic, cardTaken: false, relicTaken: false, next: 'newRealm' };
+  const st = Math.round(70 * stoneFactor(run) * relicStoneMul(run));
+  run.stones += st; run.reward.stones = st;
+  run.screen = 'reward';
+  return true;
+}
+
+function applyGazeMul(run, g) {
+  let x = g;
+  for (const id of run.relics) { const m = RELICS[id] && RELICS[id].run && RELICS[id].run.gazeMul; if (m) x *= m; }
+  const C = CONSTITUTIONS[run.constitution];
+  if (C.run && C.run.gazeMul) x *= C.run.gazeMul;
+  return x;
+}
+
+// ---------------------------------------------------------------- summit / endings
+export function trueEndingReady(run) {
+  return run.relics.includes('ledger_corner') && run.gaze >= 90;
+}
+export function summitChoice(run, choice) {
+  if (run.screen !== 'summit') return false;
+  if (choice === 'ascend') return endLife(run, 'sovereign');
+  if (choice === 'tear' && trueEndingReady(run)) {
+    run.hp = run.maxHp;
+    startCombat(run, ['the_ledger'], 'boss', { final: true });
+    return true;
+  }
+  return false;
+}
+
+export function endLife(run, outcome) {
+  run.end = { outcome, realm: run.realm, at: Date.now() };
+  run.screen = 'end';
+  if (outcome === 'death') chronicle(run, `Died in ${realmDef(run).name}, slain by ${run.deathBy}.`);
+  if (outcome === 'sovereign') chronicle(run, 'Ascended the Sovereign\'s seat at the summit of the Nine Realms.');
+  if (outcome === 'transcend') chronicle(run, 'Tore the Ledger of Heaven. Wrote a name where none had been.');
+  return true;
+}
+
+export function abandonRun(run) { run.deathBy = 'your own hand (abandoned)'; return endLife(run, 'death'); }
+
+export { createCombat };

@@ -1,0 +1,59 @@
+# UNWRITTEN · 无命录 — Project State
+
+Static, dependency-free browser roguelite deckbuilder. Vanilla ES modules, no build step.
+Run: `python3 -m http.server 8000` in repo root → http://localhost:8000 (add `?dev=1` for dev tools).
+Test: `node --test tests/` · Balance sim: `node tools/sim.js [runs] [seedPrefix]`.
+
+## Identity (the hook)
+Heaven is not a god but a law: **the Ordinance**, which keeps **the Ledger** (天命册) where every being's fate is written.
+You are a nobody written to die young. In your dying hand is **the Unwritten Page** (无字页), a blank leaf torn
+from the Ledger in a forgotten war. Because the Page is outside the Ledger, your death cannot be recorded — the
+Ordinance must reconcile, and time folds back to the dawn of your Awakening. Every death is inked onto the Page
+(→ **Ink**, the only meta currency, spent on **Recollections**). Every life truly happened; its remnants leak into
+later lives (Echoes of former selves, relics from discarded timelines).
+
+Three pillars that make it ours:
+1. **Confluences** (汇流) — hidden ordered card sequences inside one turn trigger "killer moves". Discovered ones are
+   inked into the Codex forever and hinted on cards in later lives. Hybrid-path confluences create new archetypes.
+2. **Heaven's Gaze** (天目, 0–100, per run) — defiance draws the Ordinance's attention: breakthroughs, confluences,
+   forbidden choices raise it. Gaze strengthens tribulations & sends Enforcers, but fuels Defiance cards/relics and
+   gates the true ending. Risk is a resource.
+3. **Cultivation is a multiplier, not a number** — each realm grants **Potency** (all damage/guard/heal on cards
+   scale) *and* a rule-changing **Realm Power**. Same Palm Strike: 6 dmg as a mortal, 22 as a Fate Severer.
+
+## The Nine Realms (data: src/data/realms.js)
+1 Kindling 引火 · 2 Flowing Vein 通脉 (Reservoir: unspent qi carries) · 3 Jade Bone 玉骨 (keep guard, branching
+refinement) · 4 Golden Hearth 金炉 (Smelt ability; +1 qi) · 5 Lantern Soul 灯魂 (soul lantern wisp, +1 draw) ·
+6 Dao Seed 道种 (Insight → Dao Blossom) · 7 Law Bearer 执律 (choose a Law; +1 qi) · 8 Domain Lord 域主 (choose a
+Domain) · 9 Fate Severer 断命 (Sever ability; +1 qi). Each realm ends in a **Tribulation** boss. Each has a
+**Perfect Breakthrough** requirement (bonus, never mandatory). Pinnacle title: **[epithets] Sovereign (尊)**.
+True ending: reach R9 holding the *Torn Corner of the Ledger* with Gaze ≥ 90 → "Tear the Ledger" → secret boss.
+
+## Paths (src/data/cards/*.js)
+Sword 剑 (Edge = attacks this turn; Sword Intent; Release) · Blood 血 (Offering HP; Bleed; Crimson ≤50% HP; Drain) ·
+Time 时 (Echo; Delay/timeline; Foresight; Rewind) · Soul 魂 (Spirits act at end of turn; Empower; Sacrifice) ·
+Fortune 运 (Omens/luck; manipulated odds) · Neutral 气.
+
+## Architecture
+- `src/core/rng.js` seeded sfc32, state arrays live in run JSON (whole run/combat is plain JSON → save anywhere).
+- `src/core/combat.js` combat engine + `api` used by all content; hooks: relics/statuses/laws/domains/spirits.
+- `src/core/run.js` run creation, map gen, nodes, rewards, breakthroughs. `src/core/meta.js` profile, Ink, unlocks.
+- `src/data/*` all content (data + small functions). `src/data/index.js` registry & validation.
+- `src/ui/*` DOM screens. `src/i18n.js` + `src/locales/*` UI strings (content text overlays by id for zh).
+- Saves: localStorage `unwritten.meta.v1`, `unwritten.run.v1` (versioned, migrate in save.js).
+
+## Status
+See bottom log. Keep this file short; update after each milestone.
+
+## Log
+- Phase 1 start: identity, engine skeleton.
+
+## Content guide (for contributors/agents)
+- Cards: `src/data/cards/<path>.js` arrays. Text tokens `{key}` must exist in `vals`. Keys starting `dmg` preview as
+  attack damage, `blk` as guard (with cultivation). Keywords in `[Brackets]` get tooltips (see `src/ui/glossary.js`).
+  Use only `api.*` (see `makeApi` in `src/core/combat.js`): attack, attackAll, damage, guard, heal, apply, applyAll,
+  offer, draw, qi, addCard, schedule(+onDelay), summon/empower/sacrifice, choose(+onChoose), echo, stun, gaze...
+- Statuses: `src/data/statuses.js` (hooks: onTurnStart, onTurnEnd, onCardPlayed, onPlayerHpLost, addAttack,
+  mulAttack, modGuard, modCost, extraPlays, onEnemyDeath...). Relics/laws/domains/constitutions use the same hooks.
+- Enemies: `src/data/enemies.js` at Realm-1 scale; `ENCOUNTERS[realm-1]`. Events: `src/data/events.js`.
+- Always run `node --test tests/` and `node tools/sim.js 60` after content changes (sim must report no CRASH).
