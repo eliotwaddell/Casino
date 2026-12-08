@@ -1,6 +1,7 @@
 // Out-of-run screens: title, new life, the Unwritten Page, Codex, Chronicle of lives, settings.
+import { icon, pathArt, relicArt, enemyArt } from '../art.js';
 import { h } from '../dom.js';
-import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal } from '../app.js';
+import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal, confirmDialog } from '../app.js';
 import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS } from '../../data/index.js';
 import { RECOLLECTIONS, ACHIEVEMENTS } from '../../data/recollections.js';
 import { newRun } from '../../core/run.js';
@@ -27,20 +28,20 @@ registerScreen('title', (root) => {
         h('button.btn.big', { onclick: () => startNewLifeFlow() }, t('New Life')),
         h('button.btn', { onclick: () => startDaily() }, t('Daily Trial'), m.daily[today] ? h('small', null, ` · best: realm ${m.daily[today].realm}`) : null),
         h('div.row', null,
-          h('button.btn.ghost', { onclick: () => { App.view = 'page'; render(); } }, t('The Unwritten Page'), m.ink ? h('small', null, ` · ${m.ink} 墨`) : null),
+          h('button.btn.ghost', { onclick: () => { App.view = 'page'; render(); } }, t('The Unwritten Page'), m.ink ? h('small', null, ` · ${m.ink} Ink`) : null),
           h('button.btn.ghost', { onclick: () => { App.view = 'codex'; render(); } }, t('Codex')),
           h('button.btn.ghost', { onclick: () => { App.view = 'history'; render(); } }, t('Chronicle')),
           h('button.btn.ghost', { onclick: () => { App.returnTo = 'title'; App.view = 'settings'; render(); } }, t('Settings')))),
       m.lives ? h('p.dim.small', null, `${m.lives} li${m.lives === 1 ? 'fe' : 'ves'} lived · deepest realm: ${m.best.realm ? REALMS[m.best.realm - 1].name : '—'}${m.titles.length ? ' · ' + m.titles[0].name : ''}`) : null)));
 
-  function startNewLifeFlow() {
-    if (hasRun && !confirm('A life is already in progress. Abandon it and begin a new one? (It will not be recorded.)')) return;
+  function startNewLifeFlow(force) {
+    if (hasRun && !force) { confirmDialog('A life is already in progress. Abandon it and begin a new one? (It will not be recorded.)', 'Begin anew', () => startNewLifeFlow(true)); return; }
     if (!m.seen.intro) { App.view = 'intro'; render(); return; }
     if (m.lives === 0) { beginLife({ origin: 'orphan' }); return; }
     App.view = 'newlife'; render();
   }
-  function startDaily() {
-    if (hasRun && !confirm('Abandon your current life for the Daily Trial?')) return;
+  function startDaily(force) {
+    if (hasRun && !force) { confirmDialog('Abandon your current life for the Daily Trial?', 'Begin the trial', () => startDaily(true)); return; }
     const r = new Rng(makeRngState('daily:' + today));
     const origins = Object.keys(ORIGINS).filter((o) => !ORIGINS[o].path || ['sword', 'blood', 'time', 'soul', 'fortune'].includes(ORIGINS[o].path));
     const consts = Object.keys(CONSTITUTIONS);
@@ -97,7 +98,7 @@ registerScreen('newlife', (root) => {
       const O = ORIGINS[id];
       const locked = !origins.includes(id);
       return h('button', { class: 'origin' + (st.origin === id ? ' sel' : '') + (locked ? ' locked' : ''), disabled: locked, onclick: () => { st.origin = id; render(); } },
-        h('span.og', null, O.path ? PATHS[O.path].zh : '家'),
+        h('span.og', null, icon(O.path ? pathArt(O.path) : 'wax-seal')),
         h('b', null, locked ? '???' : O.name), h('span.zh', null, locked ? '' : O.zh),
         h('p', null, locked ? 'Not yet remembered.' : O.text),
         locked ? null : h('p.small.dim', null, `${O.hp} HP · ${O.stones}◈ · ${RELICS[O.relic].name}`));
@@ -124,7 +125,7 @@ registerScreen('page', (root) => {
       h('div.page-glyph', null, '页'),
       h('div', null, h('h2', null, 'The Unwritten Page ', h('span.zh', null, '无字页')),
         h('p.lore', null, m.lives ? `${m.lives} line${m.lives > 1 ? 's' : ''} of ink cover the page — each one a life that truly happened. The ink can be spent: memories bleed from it into your next life.` : 'A blank leaf torn from the Ledger of Heaven. Every life you lose will be written here.'),
-        h('p.ink-count', null, h('b', null, `${m.ink}`), ' 墨 Ink'))),
+        h('p.ink-count', null, h('b', null, `${m.ink}`), ' Ink'))),
     h('h3', null, 'Recollections'),
     h('div.recall-grid', null, list.map(([id, r]) => {
       const owned = !!m.unlocked.recollections[id];
@@ -133,7 +134,7 @@ registerScreen('page', (root) => {
       return h('div', { class: 'recall' + (owned ? ' owned' : '') + (!reqOk ? ' locked' : '') },
         h('b', null, reqOk || owned ? r.name : '???'), ' ', h('span.zh', null, reqOk || owned ? r.zh : ''),
         h('p', null, reqOk || owned ? r.text : 'Not yet within reach.'),
-        owned ? h('span.dim', null, 'Remembered') : h('button.btn.sm', { disabled: !canBuyRecollection(m, id), onclick: () => { if (buyRecollection(m, id)) { sfx('heal'); save(); render(); } } }, `${r.cost} 墨`));
+        owned ? h('span.dim', null, 'Remembered') : h('button.btn.sm', { disabled: !canBuyRecollection(m, id), onclick: () => { if (buyRecollection(m, id)) { sfx('heal'); save(); render(); } } }, `${r.cost} Ink`));
     })),
     m.titles.length ? h('div', null, h('h3', null, 'Sovereign titles earned'), m.titles.map((ti) => h('div.title-card.small', null, h('span.tz', null, ti.zh), ' ', h('b', null, ti.name), h('p.dim', null, ti.epitaph)))) : null,
     h('h3', null, 'Achievements'),
@@ -163,11 +164,11 @@ registerScreen('codex', (root) => {
     }));
   } else if (tab === 'relics') {
     body = h('div.relic-list', null, Object.entries(RELICS).map(([id, r]) => (m.codex.relics[id]
-      ? h('div.relic-entry', null, h('span.relic-big', null, r.glyph), h('div', null, h('b', null, r.name), ' ', h('span.zh', null, r.zh), h('p', null, r.text)))
+      ? h('div.relic-entry', null, h('span.relic-big', null, icon(relicArt(id, r))), h('div', null, h('b', null, r.name), ' ', h('span.zh', null, r.zh), h('p', null, r.text)))
       : h('div.relic-entry.unknown', null, h('span.relic-big', null, '?'), h('div', null, h('b', null, '???'))))));
   } else {
     body = h('div.relic-list', null, Object.entries(ENEMIES).map(([id, e]) => (m.codex.enemies[id]
-      ? h('div.relic-entry', null, h('span.relic-big', null, e.glyph), h('div', null, h('b', null, e.name), ' ', h('span.zh', null, e.zh), e.lore ? h('p', null, e.lore) : null))
+      ? h('div.relic-entry', null, h('span.relic-big', null, icon(enemyArt(id, e))), h('div', null, h('b', null, e.name), ' ', h('span.zh', null, e.zh), e.lore ? h('p', null, e.lore) : null))
       : h('div.relic-entry.unknown', null, h('span.relic-big', null, '?'), h('div', null, h('b', null, '???'))))));
   }
   root.appendChild(h('div.panel.codex', null, h('h2', null, 'Codex ', h('span.zh', null, '典籍')), tabs, body, h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
@@ -195,15 +196,31 @@ registerScreen('settings', (root) => {
   root.appendChild(h('div.panel.settings', null,
     h('h2', null, t('Settings')),
     toggle('sound', 'Sound'), toggle('music', 'Music'), toggle('fast', 'Fast animations'), toggle('reduceMotion', 'Reduce motion'), toggle('quickCast', 'Quick cast (one tap plays)'),
+    toggle('hanzi', 'Show Chinese names and calligraphy on cards and labels'),
     h('label.toggle', null, h('span', null, t('Language') + ' '), h('select', { onchange: (e) => { s.lang = e.target.value; applySettings(); save(); render(); } },
       h('option', { value: 'en', selected: s.lang === 'en' }, 'English'), h('option', { value: 'zh', selected: s.lang === 'zh' }, '简体中文 (partial)'))),
     h('h3', null, 'Save data'),
     h('div.row', null,
       h('button.btn.sm', { onclick: () => modal(h('textarea.export', { readonly: true }, exportSave(App.meta)), { title: 'Copy this to back up your Page' }) }, 'Export'),
-      h('button.btn.sm', { onclick: () => { const str = prompt('Paste an exported save:'); if (!str) return; try { App.meta = importSave(str); save(); alert('Imported.'); render(); } catch { alert('That save could not be read.'); } } }, 'Import'),
-      h('button.btn.sm.danger', { onclick: () => { if (confirm('Erase ALL progress, every life and every unlock? This cannot be undone.')) { resetAll(); location.reload(); } } }, t('Reset all progress'))),
+      h('button.btn.sm', { onclick: () => importDialog() }, 'Import'),
+      h('button.btn.sm.danger', { onclick: () => resetDialog() }, t('Reset all progress'))),
+    h('p.small.dim', null, 'Illustrations from game-icons.net by Lorc, Delapouite and contributors, licensed CC BY 3.0.'),
     h('p.small.dim', null, 'Keys: 1–9 select techniques · Tab cycles targets · Enter confirms · E ends turn · D shows deck · Esc closes.'),
     h('button.btn', { onclick: () => { App.view = App.returnTo === 'run' && App.run ? 'run' : 'title'; render(); } }, t('Back'))));
 });
 
-void CARDS; void closeModal;
+function importDialog() {
+  const ta = h('textarea.export', { placeholder: 'Paste an exported save here' });
+  const msg = h('p.small.warn');
+  modal(h('div', null, ta, msg, h('div.row', null, h('button.btn', { onclick: () => {
+    try { App.meta = importSave(ta.value.trim()); save(); closeModal(); render(); } catch { msg.textContent = 'That save could not be read.'; }
+  } }, 'Import'))), { title: 'Import a saved Page' });
+}
+
+function resetDialog() {
+  modal(h('div', null, h('p', null, 'Erase ALL progress, every life and every unlock? This cannot be undone.'),
+    h('div.row', null, h('button.btn.ghost', { onclick: () => closeModal() }, t('Back')),
+      h('button.btn.danger', { onclick: () => { resetAll(); location.reload(); } }, t('Reset all progress')))), { title: 'Reset everything' });
+}
+
+void CARDS;
