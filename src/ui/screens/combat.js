@@ -1,9 +1,9 @@
 // Combat screen: battlefield, hand, targeting, and log-driven animation.
 import { h, $, $$ } from '../dom.js';
 import { App, registerScreen, render, save, showDeck, onKey, modal, closeModal } from '../app.js';
-import { CARDS, ENEMIES, SPIRITS, STATUSES, PATHS, CONFLUENCES, ORIGINS } from '../../data/index.js';
+import { CARDS, ENEMIES, SPIRITS, STATUSES, PATHS, CONFLUENCES, ORIGINS, PILLS } from '../../data/index.js';
 import {
-  playCard, endTurn, canPlay, needsTarget, intentOf, drainLog, resolveChoice, useAbility, ABILITIES, insightNeeded, enemyMove,
+  playCard, endTurn, canPlay, needsTarget, intentOf, drainLog, resolveChoice, useAbility, ABILITIES, insightNeeded, enemyMove, usePill,
 } from '../../core/combat.js';
 import { finishCombat } from '../../core/run.js';
 import { renderCard } from '../cardview.js';
@@ -11,7 +11,7 @@ import { floatText, shake, pulse, slash, banner, toast, confluenceFX, inkBurst, 
 import { sfx, setMood } from '../audio.js';
 import { codexSee } from '../../core/meta.js';
 
-const ui = { sel: null, target: null, ability: null };
+const ui = { sel: null, target: null, ability: null, pill: null };
 
 const INTENT_GLYPH = {
   attack: '攻', defend: '守', buff: '强', debuff: '弱', attackDefend: '攻', attackDebuff: '攻', attackBuff: '攻',
@@ -22,7 +22,7 @@ registerScreen('combat', (root) => {
   const run = App.run;
   const c = run.combat;
   setMood('battle');
-  if (ui.combatRef !== c) { ui.sel = null; ui.target = null; ui.ability = null; ui.combatRef = c; }
+  if (ui.combatRef !== c) { ui.sel = null; ui.target = null; ui.ability = null; ui.pill = null; ui.combatRef = c; }
   const alive = c.enemies.filter((e) => e.alive);
   if (!ui.target || !alive.some((e) => e.uid === ui.target)) ui.target = alive[0] ? alive[0].uid : null;
 
@@ -85,7 +85,7 @@ function entityView(c, e, isPlayer) {
   if (!isPlayer && d.boss) classes.push('boss');
   if (!isPlayer && d.elite) classes.push('elite');
   if (!isPlayer && ui.target === e.uid && ui.sel !== null && needsTarget(c.hand[ui.sel] || { id: 'palm' })) classes.push('targeted');
-  if (!isPlayer && (ui.sel !== null && c.hand[ui.sel] && needsTarget(c.hand[ui.sel]) || ui.ability === 'sever')) classes.push('targetable');
+  if (!isPlayer && (ui.sel !== null && c.hand[ui.sel] && needsTarget(c.hand[ui.sel]) || ui.ability === 'sever' || ui.pill !== null)) classes.push('targetable');
   const el = h('div', { class: classes.join(' '), 'data-uid': e.uid },
     !isPlayer && e.alive ? intentView(c, e) : null,
     h('div.medallion', { 'data-tip': isPlayer ? '' : 'txt:' + encodeURIComponent(`<b>${d.name}</b> <span class="zh">${d.zh}</span>${d.lore ? '<br><i>' + d.lore + '</i>' : ''}`) },
@@ -170,6 +170,7 @@ function hudView(c) {
       showEdge ? h('div.edge-meter', { 'data-tip': 'kw:Edge' }, h('i', null, '锋'), String(c.edge)) : null,
       c.daoSeed ? h('div.insight', { class: c.blossomed ? 'blossomed' : '', 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed (${PATHS[c.daoSeed].name}): play ${PATHS[c.daoSeed].name} techniques to gain Insight. At ${insightNeeded(c)}, your Dao Blossoms.`) }, h('i', null, '道'), c.blossomed ? '花' : `${c.insight}/${insightNeeded(c)}`) : null,
       abil.length ? h('div.abilities', null, abil) : null,
+      pillsView(c),
     ),
     hand,
     h('div.hud-right', null,
@@ -219,9 +220,48 @@ function onCardClick(i) {
   render();
 }
 
+function pillsView(c) {
+  const slots = App.run.pillSlots || 3;
+  if (!c.pills.length) return null;
+  return h('div.pills', null, Array.from({ length: slots }, (_, i) => {
+    const id = c.pills[i];
+    if (!id) return h('span.pill.empty');
+    const P = PILLS[id];
+    const usable = !P.passive && !P.mapOnly;
+    return h('button', {
+      class: `pill tier-${P.tier}` + (ui.pill === i ? ' active' : '') + (usable ? '' : ' passive'),
+      'data-tip': 'pill:' + id,
+      onclick: () => onPill(i),
+    }, h('i', null, P.glyph));
+  }));
+}
+
+function onPill(i) {
+  const c = App.run.combat;
+  if (App.busy || c.phase !== 'player' || c.pending) return;
+  const id = c.pills[i];
+  const P = PILLS[id];
+  if (!P) return;
+  if (P.passive) { toast(P.text, 2000); return; }
+  if (P.mapOnly) { toast('This pill can only be taken on the map.', 1600); return; }
+  if (P.target && c.enemies.filter((e) => e.alive).length > 1) {
+    ui.pill = ui.pill === i ? null : i; ui.sel = null; ui.ability = null; render();
+    if (ui.pill !== null) toast('Choose a foe.', 1200);
+    return;
+  }
+  const r = usePill(c, i, ui.target);
+  if (r.ok) { sfx('heal'); afterAction(c, false); }
+}
+
 function onEnemyClick(uid) {
   const c = App.run.combat;
   if (App.busy || c.phase !== 'player' || c.pending) return;
+  if (ui.pill !== null) {
+    const i = ui.pill; ui.pill = null;
+    const r = usePill(c, i, uid);
+    if (r.ok) { sfx('heal'); afterAction(c, false); } else render();
+    return;
+  }
   if (ui.ability === 'sever') {
     ui.ability = null;
     const r = useAbility(c, 'sever', uid);
@@ -367,6 +407,7 @@ async function animate(log, enemyPhase) {
       case 'schedule': { floatText($('.entity.player'), `时 +${e.in}`, 'st buff'); break; }
       case 'offer': { floatText($('.entity.player'), `血 ${e.n}`, 'dmg-p'); break; }
       case 'text': toast(e.msg, 2200); break;
+      case 'pill': { const P = PILLS[e.id]; floatText($('.entity.player'), `${P.zh}`, e.revive ? 'omen-good' : 'summon'); if (e.revive) { sfx('breakthrough'); await banner('Nirvana', '涅槃', 'blossom', 1100); } await wait(120); break; }
       case 'sever': { const el = entEl(e.uid); if (el) { slash(el); inkBurst(el, 'var(--gold)'); } sfx('bighit'); await wait(250); break; }
       default: break;
     }

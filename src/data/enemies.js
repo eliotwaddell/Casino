@@ -121,14 +121,14 @@ export const ENEMIES = {
     moves: { rise: { name: 'Rise Into Clouds', intent: 'defendBuff', guard: 8, st: { ward: 1, might: 2 } }, dive: { name: 'Thunder Dive', intent: A, dmg: 17 }, rake: { name: 'Rake', intent: A, dmg: 4, hits: 3 } },
   },
   trib_jade: {
-    name: 'Mountain-Bearing Colossus', zh: '负山巨像', glyph: '山', hp: 185, boss: true, st: { fortify: 99 },
+    name: 'Mountain-Bearing Colossus', zh: '负山巨像', glyph: '山', hp: 170, boss: true, st: { fortify: 99 },
     title: 'Third Tribulation', lore: 'Bones of jade must bear a mountain. Heaven lowers one onto your shoulders.',
     pattern: ['brace', 'quake', 'lift', 'crush'],
     moves: {
-      brace: { name: 'Bear the Weight', intent: D, guard: 20 },
+      brace: { name: 'Bear the Weight', intent: D, guard: 14 },
       quake: { name: 'Quake', intent: 'attackDebuff', dmg: 7, debuff: { frail: 2 } },
       lift: { name: 'Lift the Mountain', intent: B, st: { might: 3 } },
-      crush: { name: 'Mountain Falls', intent: A, dmg: 22 },
+      crush: { name: 'Mountain Falls', intent: A, dmg: 20 },
     },
   },
 

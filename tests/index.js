@@ -4,3 +4,4 @@ import './content.test.js';
 import './combat.test.js';
 import './run.test.js';
 import './meta.test.js';
+import './pills.test.js';

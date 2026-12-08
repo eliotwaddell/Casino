@@ -1,6 +1,6 @@
 // Run (one life) flow. The run is plain JSON. Every exported action mutates the run; the UI saves afterwards.
 import {
-  CARDS, CARD_LIST, RELICS, REALMS, ENCOUNTERS, ENEMIES, ORIGINS, CONSTITUTIONS, LAWS, DOMAINS, PATHS, EVENTS, CONFLUENCES,
+  CARDS, CARD_LIST, RELICS, REALMS, PILLS, PILL_LIST, PILL_TIER_REALM, ENCOUNTERS, ENEMIES, ORIGINS, CONSTITUTIONS, LAWS, DOMAINS, PATHS, EVENTS, CONFLUENCES,
 } from '../data/index.js';
 import { Rng, makeRngState, newSeed } from './rng.js';
 import { createCombat, combatResult } from './combat.js';
@@ -27,7 +27,7 @@ export function newRun(meta, o = {}) {
     confFound: [], flags: {}, future: [], paths: {},
     unlockedPaths: (meta.unlocked && meta.unlocked.paths) || ['sword', 'blood'],
     stats: { kills: 0, elites: 0, tribs: 0, dmg: 0, maxHit: 0, plays: 0, battles: 0, events: 0, perfect: 0, cardsTaken: 0, removed: 0, stonesEarned: 0, killedRival: 0, forbidden: 0 },
-    chronicle: [], rng: {}, uidc: 1, rerolls: 0,
+    chronicle: [], rng: {}, uidc: 1, rerolls: 0, pills: [], pillSlots: 3,
     recall: meta.unlocked && meta.unlocked.recollections ? { ...meta.unlocked.recollections } : {},
     pastLife: (meta.pastLives || [])[0] || null,
   };
@@ -206,7 +206,7 @@ export function startCombat(run, enemies, kind, extra = {}) {
   const c = createCombat({
     deck: run.deck, hp: run.hp, maxHp: run.maxHp, realm: run.realm, relics: run.relics, law: run.law,
     domain: run.domain, constitution: run.constitution, daoSeed: run.daoSeed, gaze: run.gaze,
-    lives: run.livesBefore, scrutiny: run.scrutiny, enemies, kind, rng: run.rng.combat.slice(), hpMul, dmgMul,
+    lives: run.livesBefore, scrutiny: run.scrutiny, enemies, kind, rng: run.rng.combat.slice(), hpMul, dmgMul, pills: run.pills || [],
     flags: { stones: run.stones, insightNeeded: run.recall.deeper_insight ? 5 : 7, kills: run.stats.kills, spiritMaxBonus: 0 },
   });
   void C;
@@ -235,6 +235,7 @@ export function finishCombat(run) {
   run.stones = Math.max(0, run.stones + res.stonesGain);
   for (const id of res.confFound) if (!run.confFound.includes(id)) { run.confFound.push(id); chronicle(run, `Discovered the Confluence "${CONFLUENCES.find((x) => x.id === id).name}".`); }
   run.newConfs = res.confFound;
+  run.pills = res.pills;
   run.lastCombat = { stats: res.stats, enemies: run.combatMeta.enemies, kind, turns: res.stats.turns };
   if (!res.won) {
     run.hp = 0;
@@ -284,6 +285,7 @@ export function makeReward(run, kind, after = {}) {
   if (after.purge) { run.deck = run.deck.filter((c) => CARDS[c.id].path !== 'curse'); chronicle(run, 'Purged your afflictions.'); }
   const rw = { kind, stones: stones + extra, cards: rollCardChoices(run, kind), relic: null, cardTaken: false, relicTaken: false, purged: !!after.purge };
   if (kind === 'elite' || after.relic) rw.relic = after.relic || rollRelic(run, kind === 'elite' ? null : 'rare');
+  if (r.chance(kind === 'elite' ? 0.7 : kind === 'battle' ? 0.35 : 0)) rw.pill = rollPill(run);
   run.reward = rw;
   run.screen = 'reward';
 }
@@ -465,12 +467,17 @@ export function openMarket(run) {
     ids.add(id);
     cards.push({ id, price: Math.round(priceOf(run, 'card', CARDS[id].rarity) * (0.85 + r.next() * 0.3)), sold: false });
   }
+  const pills = [];
+  for (let k = 0; k < 6 && pills.length < 3; k++) {
+    const id = rollPill(run);
+    if (!pills.some((x) => x.id === id)) pills.push({ id, price: pillPrice(run, id), sold: false });
+  }
   const relics = [];
   for (let k = 0; k < 2; k++) {
     const id = rollRelic(run, k === 0 ? 'common' : r.chance(0.6) ? 'uncommon' : 'rare');
     if (id && !relics.some((x) => x.id === id)) relics.push({ id, price: priceOf(run, 'relic', RELICS[id].rarity), sold: false });
   }
-  run.market = { cards, relics, removePrice: Math.round((60 + 25 * (run.flags.removals || 0)) * (1 + 0.15 * (run.realm - 1))), removed: false, black: run.infamy >= 2 };
+  run.market = { cards, relics, pills, removePrice: Math.round((60 + 25 * (run.flags.removals || 0)) * (1 + 0.15 * (run.realm - 1))), removed: false, black: run.infamy >= 2 };
   if (run.market.black) {
     run.market.forbidden = { id: rng(run, 'loot').pick(['bl_life', 'defy_heaven', 'reverse_meridian', 'bl_undying', 'sw_severing'].filter((x) => CARDS[x])), price: Math.round(priceOf(run, 'card', 'rare') * 0.8), sold: false };
   }
@@ -493,6 +500,12 @@ export function buy(run, kind, idx) {
     run.stones -= it.price; it.sold = true; gainRelic(run, it.id);
     return true;
   }
+  if (kind === 'pill') {
+    const it = m.pills && m.pills[idx];
+    if (!it || it.sold || run.stones < it.price || !pillRoom(run)) return false;
+    run.stones -= it.price; it.sold = true; gainPill(run, it.id);
+    return true;
+  }
   if (kind === 'remove') {
     if (m.removed || run.stones < m.removePrice) return false;
     run.stones -= m.removePrice; m.removed = true; run.flags.removals = (run.flags.removals || 0) + 1;
@@ -503,6 +516,47 @@ export function buy(run, kind, idx) {
   return false;
 }
 export function leaveMarket(run) { run.market = null; returnToMap(run); }
+
+// ---------------------------------------------------------------- pills
+export function maxPillTier(run) { let t = 1; for (let i = 1; i < PILL_TIER_REALM.length; i++) if (run.realm >= PILL_TIER_REALM[i]) t = i; return t; }
+/** Random pill: half the time from the highest tier unlocked by realm, otherwise any unlocked tier. */
+export function rollPill(run, tier) {
+  const r = rng(run, 'loot');
+  const top = maxPillTier(run);
+  const want = tier || (r.chance(0.5) ? top : r.int(1, top));
+  const pool = PILL_LIST.filter((p) => p.tier === want);
+  return r.pick(pool.length ? pool : PILL_LIST.filter((p) => p.tier === 1)).id;
+}
+export function pillPrice(run, id) {
+  let p = PILLS[id].price * (1 + 0.22 * (run.realm - 1));
+  for (const rid of run.relics) { const d = RELICS[rid] && RELICS[rid].run && RELICS[rid].run.discount; if (d) p *= 1 - d; }
+  if (run.renown >= 3) p *= 0.9;
+  return Math.round(p);
+}
+export function pillRoom(run) { return (run.pills || []).length < (run.pillSlots || 3); }
+export function gainPill(run, id) {
+  if (!run.pills) run.pills = [];
+  if (!PILLS[id] || !pillRoom(run)) return false;
+  run.pills.push(id);
+  return true;
+}
+export function discardPill(run, idx) { if (!run.pills || !run.pills[idx]) return false; run.pills.splice(idx, 1); return true; }
+export function takeRewardPill(run) {
+  const rw = run.reward;
+  if (!rw || !rw.pill || rw.pillTaken || !pillRoom(run)) return false;
+  rw.pillTaken = true;
+  return gainPill(run, rw.pill);
+}
+/** Use a pill outside combat (only pills with mapUse). */
+export function usePillOnMap(run, idx) {
+  const id = run.pills && run.pills[idx];
+  const P = id && PILLS[id];
+  if (!P || !P.mapUse || run.combat) return false;
+  run.pills.splice(idx, 1);
+  P.mapUse(eventApi(run));
+  chronicle(run, `Swallowed a ${P.name}.`);
+  return true;
+}
 
 // ---------------------------------------------------------------- events
 export function pickEvent(run, secret) {
@@ -614,6 +668,7 @@ export function eventApi(run) {
       return picked.length;
     },
     die: (cause) => { run.deathBy = cause; endLife(run, 'death'); },
+    pill: (id) => { const pid = id || rollPill(run); return gainPill(run, pid) ? PILLS[pid].name : null; },
     pastLife: run.pastLife,
   };
   return api;
@@ -675,7 +730,7 @@ export function completeBreakthrough(run, choiceId) {
   const rwRelic = bt.perfect ? rollRelic(run, rng(run, 'loot').chance(0.5) ? 'rare' : 'uncommon') : null;
   genMap(run);
   run.breakthrough = null;
-  run.reward = { kind: 'boss', stones: 0, cards: rollCardChoices(run, 'boss'), relic: rwRelic, cardTaken: false, relicTaken: false, next: 'newRealm' };
+  run.reward = { kind: 'boss', stones: 0, cards: rollCardChoices(run, 'boss'), relic: rwRelic, cardTaken: false, relicTaken: false, next: 'newRealm', pill: rollPill(run, maxPillTier(run)) };
   const st = Math.round(70 * stoneFactor(run) * relicStoneMul(run));
   run.stones += st; run.reward.stones = st;
   run.screen = 'reward';

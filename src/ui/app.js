@@ -1,12 +1,13 @@
 // App shell: state, router, top bar, tooltips, modals. Screens live in ./screens/*.js.
 import { h, clear, $ } from './dom.js';
 import { loadMeta, saveMeta, loadRun, saveRun, clearRun } from '../core/save.js';
-import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS } from '../data/index.js';
+import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS, PILLS } from '../data/index.js';
 import { GLOSSARY } from './glossary.js';
 import { cardTooltipHTML, renderCard } from './cardview.js';
 import { setSound, setMusic, sfx } from './audio.js';
 import { fxState } from './fx.js';
 import { setLang, t } from '../i18n.js';
+import { usePillOnMap, discardPill } from '../core/run.js';
 
 export const App = {
   meta: null,
@@ -82,6 +83,7 @@ function topBar(run) {
     h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, h('i.eye', null, '目'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
     run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(`Renown ${run.renown} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy ${run.infamy} — black markets open to you at 2+, righteous avengers hunt you at 3+.`) }, h('span.ren', null, '义' + run.renown), h('span.inf', null, '魔' + run.infamy)) : null,
     h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, RELICS[id] ? RELICS[id].glyph : '?'))),
+    !c && run.pills && run.pills.length ? h('div.tb-pills', null, run.pills.map((id, i) => h('button', { class: `pill sm tier-${PILLS[id].tier}`, 'data-tip': 'pill:' + id, onclick: () => pillMenu(i) }, h('i', null, PILLS[id].glyph)))) : null,
     run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, '律') : null,
     run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, '域') : null,
     run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed: ${PATHS[run.daoSeed].name}. Play ${PATHS[run.daoSeed].name} techniques to build Insight; it Blossoms in battle.`) }, PATHS[run.daoSeed].zh) : null,
@@ -138,6 +140,20 @@ export function showChronicle(run) {
 // ------------------------------------------------------------ tooltips
 let tipEl = null;
 function tipBox() { if (!tipEl) { tipEl = h('div#tooltip'); tipEl.id = 'tooltip'; document.body.appendChild(tipEl); } return tipEl; }
+function pillMenu(i) {
+  const run = App.run;
+  const id = run.pills[i];
+  const P = PILLS[id];
+  if (!P) return;
+  const box = h('div', null,
+    h('div.modal-title', null, h('span', { class: `pill tier-${P.tier}` }, h('i', null, P.glyph)), ' ', P.name, ' ', h('span.zh', null, P.zh)),
+    h('p', null, P.text),
+    h('div.row', null,
+      P.mapUse ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('heal'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, P.passive ? 'Works on its own.' : 'Use it in battle.'),
+      h('button.btn.ghost', { onclick: () => { discardPill(run, i); closeModal(); save(); render(); } }, t('Discard'))));
+  modal(box);
+}
+
 export function hideTip() { if (tipEl) tipEl.classList.remove('on'); }
 
 export function tipHTML(key) {
@@ -154,6 +170,7 @@ export function tipHTML(key) {
     case 'status': { const [k, n] = arg.split(':'); const s = STATUSES[k]; return s ? `<b>${s.name}</b> <span class="zh">${s.zh}</span><br>${s.desc(Number(n))}` : ''; }
     case 'spirit': { const [k, n] = arg.split(':'); const s = SPIRITS[k]; return s ? `<b>${s.name}</b> (power ${n})<br>${s.desc(Number(n))}<br><i class="dim">Acts at the end of your turn.</i>` : ''; }
     case 'conf': return arg.split(',').map((id) => { const cf = CONFLUENCES.find((x) => x.id === id); return cf ? `<b>${cf.name}</b> <span class="zh">${cf.zh}</span><br>${cf.hint}<br><i>${cf.text}</i>` : ''; }).join('<hr>');
+    case 'pill': { const p = PILLS[arg]; return p ? `<b>${p.name}</b> <span class="zh">${p.zh}</span><br>${p.text}<br><i class="dim">${['', 'Lesser', 'Greater', 'Heavenly'][p.tier]} pill · free to use</i>` : ''; }
     case 'card': { const [id, up] = arg.split('+'); return cardTooltipHTML({ id, up: up || null }); }
     default: { const k = decodeURIComponent(key); return GLOSSARY[k] ? `<b>${k}</b><br>${GLOSSARY[k]}` : ''; }
   }

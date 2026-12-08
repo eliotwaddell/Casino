@@ -1,7 +1,7 @@
 // Non-combat run screens.
 import { h } from '../dom.js';
 import { App, registerScreen, render, save, setRun, showDeck, modal, closeModal, onKey, showChronicle } from '../app.js';
-import { CARDS, RELICS, REALMS, PATHS, LAWS, DOMAINS, EVENTS, ENEMIES } from '../../data/index.js';
+import { CARDS, RELICS, REALMS, PATHS, LAWS, DOMAINS, EVENTS, ENEMIES, PILLS } from '../../data/index.js';
 import * as R from '../../core/run.js';
 import { renderCard } from '../cardview.js';
 import { breakthroughFX, banner, toast } from '../fx.js';
@@ -127,6 +127,10 @@ registerScreen('reward', (root) => {
       h('span.relic-big', null, RELICS[rw.relic].glyph),
       h('div', null, h('b', null, RELICS[rw.relic].name), ' ', h('span.zh', null, RELICS[rw.relic].zh), h('p', null, RELICS[rw.relic].text)),
       rw.relicTaken ? h('span.dim', null, 'Taken') : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('heal'); }) }, t('Take'))) : null,
+    rw.pill ? h('div.relic-offer', { class: rw.pillTaken ? 'taken' : '' },
+      h('span', { class: `pill big tier-${PILLS[rw.pill].tier}` }, h('i', null, PILLS[rw.pill].glyph)),
+      h('div', null, h('b', null, PILLS[rw.pill].name), ' ', h('span.zh', null, PILLS[rw.pill].zh), h('p', null, PILLS[rw.pill].text)),
+      rw.pillTaken ? h('span.dim', null, 'Taken') : R.pillRoom(run) ? h('button.btn', { onclick: act(() => { R.takeRewardPill(run); sfx('heal'); }) }, t('Take')) : h('span.dim.small', null, 'Pill slots full')) : null,
     rw.cards.length ? h('h3', null, rw.cardTaken ? 'Technique learned' : t('Choose a technique')) : null,
     rw.cards.length && !rw.cardTaken ? h('div.card-row', null, rw.cards.map((id) => renderCard({ id }, { run, discovered: App.meta.codex.confs, onClick: act(() => { R.takeRewardCard(run, id); sfx('card', 3); }) }))) : null,
     h('div.row', null,
@@ -178,6 +182,8 @@ registerScreen('market', (root) => {
         h('span.relic-big', null, RELICS[it.id].glyph), h('span', null, RELICS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
       h('button', { class: 'shop-relic service' + (m.removed ? ' sold' : ''), disabled: m.removed, onclick: act(() => { if (!R.buy(run, 'remove')) toast('Not enough spirit stones.'); }) },
         h('span.relic-big', null, '忘'), h('span', null, 'Forget a technique'), m.removed ? h('span.dim', null, 'Done') : price(m.removePrice)),
+      (m.pills || []).map((it, i) => h('button', { class: 'shop-relic shop-pill' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'pill:' + it.id, onclick: act(() => { if (!R.pillRoom(run)) toast('Your pill slots are full.'); else if (!R.buy(run, 'pill', i)) toast('Not enough spirit stones.'); else sfx('heal'); }) },
+        h('span', { class: `pill big tier-${PILLS[it.id].tier}` }, h('i', null, PILLS[it.id].glyph)), h('span', null, PILLS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
       m.forbidden ? h('div', { class: 'shop-item forbidden' + (m.forbidden.sold ? ' sold' : '') },
         renderCard({ id: m.forbidden.id }, { run, onClick: m.forbidden.sold ? null : act(() => { if (!R.buy(run, 'forbidden')) toast('Not enough spirit stones.'); }) }),
         h('span.warn.small', null, 'Forbidden: +4 Gaze, +1 Infamy'), m.forbidden.sold ? h('span.dim', null, 'Sold') : price(m.forbidden.price)) : null),

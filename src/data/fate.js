@@ -144,7 +144,7 @@ export const ORIGINS = {
     name: 'Heir of a Fallen Clan', zh: '没落世家子', path: null, unlock: 'origin_heir',
     text: 'Your family was erased from the Ledger in a single line. You still have their seal, their debts, and their enemies.',
     deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'meridian_burst', 'curse_debt'],
-    relic: 'clan_seal', hp: 64, stones: 140,
+    relic: 'clan_seal', hp: 72, stones: 140,
   },
   gambler: {
     name: 'Dice-Hall Foundling', zh: '赌坊弃婴', path: 'fortune', unlock: 'origin_gambler',

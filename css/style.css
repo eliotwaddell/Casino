@@ -437,3 +437,18 @@ textarea.export { width: 100%; min-height: 160px; font-size: .75rem; }
   :root { --card-w: clamp(88px, 9.5vw, 124px); }
   .battlefield { padding-top: 1.8rem; }
 }
+
+/* ---------- pills ---------- */
+.pills, .tb-pills { display: flex; gap: 5px; align-items: center; }
+.pill { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1px solid rgba(0,0,0,.35); padding: 0;
+  background: radial-gradient(circle at 35% 30%, #fff8e0 0 8%, #d9b46a 30%, #8a6420 100%); color: #2b1d02; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .12s; }
+.pill i { font-style: normal; font-family: var(--brush); font-size: 16px; }
+.pill.tier-2 { background: radial-gradient(circle at 35% 30%, #f2fff8 0 8%, #6fb898 30%, #22533f 100%); color: #f3fff8; }
+.pill.tier-3 { background: radial-gradient(circle at 35% 30%, #fff0f0 0 8%, #d4545a 30%, #5c0f14 100%); color: #fff1d6; box-shadow: 0 0 12px rgba(226,192,107,.7); }
+button.pill:hover { transform: scale(1.12) rotate(-6deg); }
+.pill.active { box-shadow: 0 0 0 3px var(--crimson), 0 0 14px rgba(164,38,44,.6); }
+.pill.passive { opacity: .8; }
+.pill.empty { background: rgba(0,0,0,.06); border: 1px dashed var(--ink3); box-shadow: none; width: 30px; height: 30px; }
+.pill.sm { width: 26px; height: 26px; } .pill.sm i { font-size: 13px; }
+.pill.big { width: 3.2rem; height: 3.2rem; } .pill.big i { font-size: 1.6rem; }
+.modal-title .pill { vertical-align: middle; }
