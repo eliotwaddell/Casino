@@ -58,6 +58,9 @@ consumable pills, audio polish, art pass on enemy medallions.
 - Phase 2: Time & Soul paths, Laws/Domains, Confluences, events, rivals, alignment, Gaze enforcers.
 - Phase 3: Fortune path + 26 more events (agents), 370 tests, full DOM UI + ink/jade stylesheet, Playwright pass
   (fixed: card padding % bug, CSS custom props in h(), SVG namespace for map lines, flex whitespace in card text).
+- Phase 4 (late realms): 30 second-wave R4–9 foes whose signature mechanics are foe-owned statuses in statuses.js
+  (a foe status's hooks act while it lives), 18 realm-themed events in events3.js, 12 realm-gated relics
+  (`minRealm`, honoured by rollRelic). Tests: tests/late_realms.test.js.
 
 ## Content guide (for contributors/agents)
 - Cards: `src/data/cards/<path>.js` arrays. Text tokens `{key}` must exist in `vals`. Keys starting `dmg` preview as

@@ -328,10 +328,11 @@ function rollRarity(r, kind) {
 export function rollRelic(run, rarity, pathBias = true) {
   const r = rng(run, 'loot');
   const rar = rarity || (r.next() < 0.5 ? 'common' : r.next() < 0.75 ? 'uncommon' : 'rare');
-  let pool = Object.entries(RELICS).filter(([id, x]) => x.rarity === rar && !run.relics.includes(id) && (!x.path || run.unlockedPaths.includes(x.path)));
-  if (!pool.length) pool = Object.entries(RELICS).filter(([id, x]) => ['common', 'uncommon', 'rare'].includes(x.rarity) && !run.relics.includes(id));
+  const realmOk = (x) => (x.minRealm || 1) <= run.realm; // realm-gated treasures (minRealm) only appear once you reach it
+  let pool = Object.entries(RELICS).filter(([id, x]) => x.rarity === rar && realmOk(x) && !run.relics.includes(id) && (!x.path || run.unlockedPaths.includes(x.path)));
+  if (!pool.length) pool = Object.entries(RELICS).filter(([id, x]) => ['common', 'uncommon', 'rare'].includes(x.rarity) && realmOk(x) && !run.relics.includes(id));
   if (!pool.length) return null;
-  const pick = r.weighted(pool, ([, x]) => (pathBias && x.path && run.paths[x.path] ? 3 : 1));
+  const pick = r.weighted(pool, ([, x]) => (pathBias && x.path && run.paths[x.path] ? 3 : 1) * (x.minRealm ? 2 : 1));
   return pick[0];
 }
 

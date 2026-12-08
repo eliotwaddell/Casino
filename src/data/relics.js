@@ -1,6 +1,8 @@
 // Treasures 法宝. Hooks receive (api, s, payload). Run-level effects use `run` fields (see run.js: relicRun hooks).
 // rarity: starter | common | uncommon | rare | boss | special. path: optional affinity for reward weighting.
 
+import { STATUSES } from './statuses.js';
+
 export const RELICS = {
   // ---- starters ----
   willow_pendant: {
@@ -206,5 +208,77 @@ export const RELICS = {
     name: 'Dice of the Heavenly Court', zh: '天庭骰', rarity: 'rare', glyph: '骰', path: 'fortune',
     text: 'Whenever an Omen succeeds, deal 4 damage to a random foe (scales). With 10+ Luck, 8 instead.',
     onOmen(api, s, { ok }) { if (ok && !api.over()) api.damage(null, api.st(api.p, 'luck') >= 10 ? 8 : 4); },
+  },
+  // ---- late-realm build-arounds (minRealm: never rolled before that realm) ----
+  ember_bellows: {
+    name: 'Ember Bellows', zh: '余烬风箱', rarity: 'uncommon', glyph: '箱', minRealm: 4,
+    text: 'Whenever your draw pile is reshuffled, Smelt recharges.',
+    onReshuffle(api) { const a = api.c.abilities; if (a.smelt !== undefined && a.smelt < 1) { a.smelt = 1; api.say('The bellows breathe: your furnace can Smelt again.'); } },
+  },
+  twice_forged_ingot: {
+    name: 'Twice-Forged Ingot', zh: '再锻锭', rarity: 'rare', glyph: '锭', minRealm: 4,
+    text: 'Whenever you Smelt a technique, a free [Fleeting] copy of it is forged into your hand.',
+    onSmelt(api, s, { inst }) { if (!inst.id.startsWith('curse_')) api.addCard(inst.id, 'hand', { up: inst.up, extra: { free: true, fleeting: true } }); },
+  },
+  heavy_cauldron_lid: {
+    name: 'Heavy Cauldron Lid', zh: '重鼎盖', rarity: 'uncommon', glyph: '盖', minRealm: 4,
+    text: 'Techniques that would cost 3 or more Qi cost 1 less.',
+    modCost(api, s, inst, cost) { return cost >= 3 ? cost - 1 : cost; },
+  },
+  paper_effigy: {
+    name: 'Paper Effigy of the Ancestors', zh: '纸扎祖像', rarity: 'uncommon', glyph: '扎', minRealm: 5, path: 'soul',
+    text: 'Whenever one of your spirits is sacrificed or snuffed out, summon 2 Ember Wisps.',
+    onSacrifice(api) { if (!api.over()) { api.summon('wisp', 1); api.summon('wisp', 1); } },
+  },
+  vigil_lantern: {
+    name: 'Lantern of the Long Vigil', zh: '长夜灯', rarity: 'rare', glyph: '夜', minRealm: 5,
+    text: 'At the end of your turn, if you have 4 or more spirits, gain Guard equal to their total power (scales).',
+    onTurnEnd(api) { if (api.spiritCount() >= 4) api.guard(api.spiritPower()); },
+  },
+  bodhi_leaf: {
+    name: 'Leaf of the Rebirth Tree', zh: '再生菩提叶', rarity: 'rare', glyph: '叶', minRealm: 6,
+    text: 'When your Dao Blossoms, it falls back into a seed: Insight empties and it may Blossom again, and again.',
+    onCardPlayed(api) { const c = api.c; if (c.daoSeed && c.blossomed) { c.blossomed = false; c.insight = 0; c.flags.reblooms = (c.flags.reblooms || 0) + 1; api.say('The leaf falls. The seed is a seed again.'); } },
+  },
+  wild_seed: {
+    name: 'Seed Blown From Another Garden', zh: '他园野种', rarity: 'uncommon', glyph: '种', minRealm: 6,
+    text: 'Techniques of any other path also grant Insight to your Dao Seed.',
+    onCardPlayed(api, s, { def }) {
+      const c = api.c;
+      if (!c.daoSeed || c.blossomed || def.path === c.daoSeed || def.path === 'curse') return;
+      c.insight++;
+      if (c.insight >= (c.flags.insightNeeded || 7)) api.blossom();
+    },
+  },
+  equal_law_mirror: {
+    name: 'Mirror of Equal Law', zh: '等律镜', rarity: 'uncommon', glyph: '等', minRealm: 7,
+    text: 'Whenever a foe lays a debuff on you, the same debuff is laid on it.',
+    onStatusApplied(api, s, { e, key, n, src }) {
+      if (!e.isPlayer || !src || src.isPlayer || !src.alive || !(n > 0) || !STATUSES[key] || STATUSES[key].kind !== 'debuff') return;
+      api.apply(src, key, n, { src: api.p, raw: true });
+    },
+  },
+  consequence_knot: {
+    name: 'Knot of Consequence', zh: '因果结', rarity: 'rare', glyph: '结', minRealm: 7,
+    text: 'Whenever a foe dies, your next card is played twice.',
+    onEnemyDeath(api) { api.apply(api.p, 'doubleNext', 1); },
+  },
+  teacup_world: {
+    name: 'World in a Teacup', zh: '杯中界', rarity: 'uncommon', glyph: '杯', minRealm: 8,
+    text: 'Your own small territory: at the end of your turn, Retain the 2 leftmost cards in your hand.',
+    onTurnEnd(api) { let k = 0; for (const inst of api.c.hand) { if (k >= 2) break; if (!inst.id.startsWith('curse_')) { inst.retainOnce = true; k++; } } },
+  },
+  conquest_map: {
+    name: 'Map of Conquered Lands', zh: '征图', rarity: 'rare', glyph: '征', minRealm: 8,
+    text: 'Whenever a foe dies, every other foe loses 10% of its max HP (4% for Tribulations). Deaths can cascade.',
+    onEnemyDeath(api, s, { e }) {
+      for (const o of api.enemies()) if (o !== e) api.damage(o, Math.ceil(o.maxHp * (o.boss ? 0.04 : 0.1)), { raw: true, pierce: true });
+    },
+  },
+  severing_scissors: {
+    name: 'Scissors of the Last Seamstress', zh: '断缘剪', rarity: 'rare', glyph: '剪', minRealm: 9,
+    text: 'Sever Fate may be used twice per battle. A severed foe (not a Tribulation) left at 25% HP or less is cut away entirely.',
+    onCombatStart(api) { if (api.c.abilities.sever !== undefined) api.c.abilities.sever = 2; },
+    onEnemyHpLost(api, s, { e }) { if (e.mem.severed && !e.boss && e.hp > 0 && e.hp <= e.maxHp * 0.25) { api.say('The scissors close.'); api.damage(e, e.hp, { raw: true, pierce: true }); } },
   },
 };

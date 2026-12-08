@@ -266,12 +266,12 @@ export const ENEMIES = {
     name: 'Shadow Under the Lantern', zh: '灯下影', glyph: '影', hp: [32, 36], st: { shadowing: 3 },
     lore: 'Your soul is lit; this is the shadow it casts. It strikes as hard as you just struck.',
     pattern: ['mimic', 'mimic', 'veil'],
-    moves: { mimic: { name: 'Mimic Your Blow', intent: A, dmg: 7 }, veil: { name: 'Fold Into Shade', intent: 'attackDefend', dmg: 4, guard: 6 } },
+    moves: { mimic: { name: 'Mimic Your Blow', intent: A, dmg: 6 }, veil: { name: 'Fold Into Shade', intent: 'attackDefend', dmg: 4, guard: 6 } },
   },
   unbodied_ghost: {
-    name: 'Unbodied Ghost', zh: '无身鬼', glyph: '无', hp: [34, 38], st: { unbodied: 50 },
+    name: 'Unbodied Ghost', zh: '无身鬼', glyph: '无', hp: [30, 34], st: { unbodied: 50 },
     lore: 'Fists pass through it. Fire, spirits and bleeding wounds do not.',
-    moves: { chill: { name: 'Grave Chill', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 }, w: 1 }, rake: { name: 'Hollow Rake', intent: A, dmg: 9, w: 2 } },
+    moves: { chill: { name: 'Grave Chill', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 }, w: 1 }, rake: { name: 'Hollow Rake', intent: A, dmg: 8, w: 2 } },
   },
   soul_binder: {
     name: 'Soul-Binding Hermit', zh: '缚魂隐者', glyph: '缚', hp: [34, 38], st: { soulbond: 2 },
@@ -287,11 +287,18 @@ export const ENEMIES = {
   lamp_warden: {
     name: 'Warden of Ten Thousand Lamps', zh: '万灯守', glyph: '守', hp: [88, 94], elite: true, st: { lampLit: 50 },
     lore: 'Each lamp it keeps is a soul it refuses to let rest. While a lamp burns, the warden is hard to touch.',
-    opening: ['light'], pattern: ['toll', 'snuff', 'toll', 'light'],
+    // lights its lamps at most three times, and never while two still burn
+    ai(api, e) {
+      const k = ['light', 'toll', 'snuff', 'toll'][e.hist.length % 4];
+      if (k !== 'light') return k;
+      const lit = e.hist.filter((h) => h === 'light').length;
+      return lit >= 3 || api.enemies().filter((x) => x.id === 'soul_lamp').length >= 2 ? 'gloom' : 'light';
+    },
     moves: {
       light: { name: 'Light the Lamps', intent: 'summon', summon: ['soul_lamp', 'soul_lamp'] },
       toll: { name: 'Toll for the Dead', intent: A, dmg: 14 },
       snuff: { name: 'Snuff Your Wick', intent: 'attackDebuff', dmg: 8, debuff: { exposed: 1 } },
+      gloom: { name: 'Gathering Gloom', intent: 'attackDefend', dmg: 9, guard: 10 },
     },
   },
   soul_lamp: {
@@ -411,7 +418,7 @@ export const ENEMIES = {
     moves: { cudgel: { name: 'Lawful Cudgel', intent: A, dmg: 8 }, summons: { name: 'Serve a Summons', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 } } },
   },
   precedent_judge: {
-    name: 'Judge of Precedent', zh: '判例官', glyph: '判', hp: [42, 46], st: { precedent: 1 },
+    name: 'Judge of Precedent', zh: '判例官', glyph: '判', hp: [40, 44], st: { precedent: 1 },
     lore: 'Whatever you do first, it rules, is what you must keep doing. Commit, or pay for changing your mind.',
     moves: { gavel: { name: 'Gavel', intent: A, dmg: 4, hits: 2, w: 2 }, ruling: { name: 'Binding Ruling', intent: 'defendBuff', guard: 10, st: { might: 1 }, w: 1 } },
   },
@@ -492,13 +499,13 @@ export const ENEMIES = {
     moves: { spear: { name: 'Border Spear', intent: A, dmg: 13, w: 2 }, wall: { name: 'Raise the Wall', intent: D, guard: 14, w: 1 } },
   },
   cartographer: {
-    name: 'Cartographer of Stolen Lands', zh: '窃地图师', glyph: '图', hp: [230, 240], elite: true, st: { claimed: 5 },
+    name: 'Cartographer of Stolen Lands', zh: '窃地图师', glyph: '图', hp: [256, 266], elite: true, st: { claimed: 6 },
     lore: 'It does not conquer. It surveys, plants a stone, and the land is simply its. Every stone it plants makes it stronger.',
     opening: ['plant'], pattern: ['survey', 'plant', 'annex'],
     moves: {
       plant: { name: 'Plant a Boundary Stone', intent: 'summon', summon: 'boundary_stone', guard: 12 },
       survey: { name: 'Survey', intent: 'attackDebuff', dmg: 12, debuff: { exposed: 1 } },
-      annex: { name: 'Annex', intent: A, dmg: 6, hits: 3 },
+      annex: { name: 'Annex', intent: A, dmg: 7, hits: 3 },
     },
   },
   boundary_stone: {
@@ -558,9 +565,9 @@ export const ENEMIES = {
     moves: { glare: { name: 'Reflected Glare', intent: A, dmg: 15, w: 2 }, polish: { name: 'Polish the Surface', intent: 'defendBuff', guard: 14, st: { might: 1 }, w: 1 } },
   },
   causality_weaver: {
-    name: 'Weaver of Cause and Effect', zh: '因果织者', glyph: '因', hp: [92, 98], st: { causeBound: 4 },
+    name: 'Weaver of Cause and Effect', zh: '因果织者', glyph: '因', hp: [92, 98], st: { causeBound: 3 },
     lore: 'Each technique you aim at it is a cause. It always arrives at the effect.',
-    moves: { thread: { name: 'Pull the Thread', intent: A, dmg: 8, hits: 2, w: 2 }, knot: { name: 'Tie a Knot', intent: X, debuff: { frail: 2, sapped: 1 }, guard: 10, w: 1 } },
+    moves: { thread: { name: 'Pull the Thread', intent: A, dmg: 7, hits: 2, w: 2 }, knot: { name: 'Tie a Knot', intent: X, debuff: { frail: 2, sapped: 1 }, guard: 10, w: 1 } },
   },
   doom_herald: {
     name: 'Herald of the Appointed Hour', zh: '定时使', glyph: '时', hp: [94, 100],
@@ -583,7 +590,7 @@ export const ENEMIES = {
     moves: {
       spin: { name: 'Spin Fate Threads', intent: 'summon', summon: ['fate_thread', 'fate_thread'], guard: 14 },
       reel: { name: 'Reel You In', intent: A, dmg: 32 },
-      knot: { name: 'Knot of Fate', intent: 'attackDebuff', dmg: 9, debuff: { sapped: 2 } },
+      knot: { name: 'Knot of Fate', intent: 'attackDebuff', dmg: 12, debuff: { sapped: 2 } },
     },
   },
   fate_thread: {
