@@ -1,0 +1,229 @@
+// App shell: state, router, top bar, tooltips, modals. Screens live in ./screens/*.js.
+import { h, clear, $ } from './dom.js';
+import { loadMeta, saveMeta, loadRun, saveRun, clearRun } from '../core/save.js';
+import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS } from '../data/index.js';
+import { GLOSSARY } from './glossary.js';
+import { cardTooltipHTML, renderCard } from './cardview.js';
+import { setSound, setMusic, sfx } from './audio.js';
+import { fxState } from './fx.js';
+import { setLang, t } from '../i18n.js';
+
+export const App = {
+  meta: null,
+  run: null,
+  view: 'title', // meta-level view when no run screen applies
+  overlay: null,
+  busy: false,
+  screens: {},
+  dev: new URLSearchParams(location.search).has('dev'),
+};
+
+export function registerScreen(name, fn) { App.screens[name] = fn; }
+
+export function boot() {
+  App.meta = loadMeta();
+  App.run = loadRun();
+  applySettings();
+  installTooltips();
+  installKeys();
+  window.addEventListener('resize', () => { if (App.view === 'run' && App.run && App.run.screen === 'map') render(); });
+  App.view = 'title';
+  render();
+}
+
+export function applySettings() {
+  const s = App.meta.settings;
+  setSound(!!s.sound);
+  setMusic(!!s.music);
+  fxState.fast = !!s.fast;
+  fxState.reduce = !!s.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.body.classList.toggle('reduce-motion', fxState.reduce);
+  setLang(s.lang || 'en');
+  if (s.quickCast === undefined) s.quickCast = matchMedia('(pointer: fine)').matches;
+}
+
+export function save() {
+  try { saveMeta(App.meta); if (App.run && App.run.screen !== 'end') saveRun(App.run); } catch (e) { console.warn(e); }
+}
+
+export function setRun(run) { App.run = run; if (run) saveRun(run); else clearRun(); }
+
+export function go(view) { App.view = view; render(); }
+
+export function render() {
+  const root = $('#app');
+  hideTip();
+  clear(root);
+  let screen = App.view;
+  if (App.view === 'run' && App.run) screen = App.run.screen;
+  document.body.dataset.screen = screen;
+  const fn = App.screens[screen];
+  if (!fn) { root.appendChild(h('div.panel', null, 'Missing screen: ' + screen)); return; }
+  const inRun = App.view === 'run' && App.run;
+  if (inRun && screen !== 'end') root.appendChild(topBar(App.run));
+  const main = h('main.screen', { class: 'screen-' + screen });
+  root.appendChild(main);
+  fn(main, App);
+  if (App.dev && inRun) root.appendChild(devPanel());
+}
+
+// ------------------------------------------------------------ top bar
+function topBar(run) {
+  const R = REALMS[run.realm - 1];
+  const gazeLevel = run.gaze >= 75 ? 'wrath' : run.gaze >= 50 ? 'high' : run.gaze >= 25 ? 'mid' : 'low';
+  const c = run.combat;
+  const hp = c ? c.player.hp : run.hp;
+  const maxHp = c ? c.player.maxHp : run.maxHp;
+  return h('header.topbar', null,
+    h('div.tb-realm', { 'data-tip': 'txt:' + encodeURIComponent(`<b>${R.name} ${R.zh}</b><br>${R.lore}<br><i>${R.power}</i><br>Cultivation ×${R.potency}`) },
+      h('span.seal', null, R.glyph), h('span.tb-rn', null, h('b', null, R.name), h('small', null, `Realm ${R.n} · ×${R.potency}`))),
+    h('div.tb-stat.hp', { 'data-tip': 'txt:' + encodeURIComponent('Your life. If it reaches 0, this life ends — and the Page remembers.') }, h('i', null, '命'), `${hp}/${maxHp}`),
+    h('div.tb-stat.stones', { 'data-tip': 'txt:' + encodeURIComponent('Spirit stones — the currency of cultivators.') }, h('i', null, '◈'), String(run.stones + (c ? c.stonesGain : 0))),
+    h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, h('i.eye', null, '目'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
+    run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(`Renown ${run.renown} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy ${run.infamy} — black markets open to you at 2+, righteous avengers hunt you at 3+.`) }, h('span.ren', null, '义' + run.renown), h('span.inf', null, '魔' + run.infamy)) : null,
+    h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, RELICS[id] ? RELICS[id].glyph : '?'))),
+    run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, '律') : null,
+    run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, '域') : null,
+    run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed: ${PATHS[run.daoSeed].name}. Play ${PATHS[run.daoSeed].name} techniques to build Insight; it Blossoms in battle.`) }, PATHS[run.daoSeed].zh) : null,
+    h('div.tb-spacer'),
+    h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: 'Deck (D)' }, h('span', null, '卷'), String(run.deck.length)),
+    h('button.tb-btn', { onclick: () => showMenu(), title: 'Menu (Esc)' }, '☰'),
+  );
+}
+
+// ------------------------------------------------------------ modals
+export function modal(content, opts = {}) {
+  closeModal();
+  const m = h('div.modal-back', { onclick: (e) => { if (e.target === m && !opts.locked) closeModal(); } },
+    h('div.modal', { class: opts.cls || '' },
+      opts.title ? h('div.modal-title', null, opts.title) : null,
+      content,
+      opts.locked ? null : h('button.modal-close', { onclick: closeModal, 'aria-label': 'Close' }, '×')));
+  document.body.appendChild(m);
+  App.overlay = m;
+  return m;
+}
+export function closeModal() { if (App.overlay) { App.overlay.remove(); App.overlay = null; } hideTip(); }
+
+export function showDeck(cards, title, run, opts = {}) {
+  const sorted = cards.slice().sort((a, b) => {
+    const da = CARDS[a.id], db = CARDS[b.id];
+    const order = { attack: 0, skill: 1, power: 2, curse: 3 };
+    return (order[da.type] - order[db.type]) || da.name.localeCompare(db.name);
+  });
+  const grid = h('div.card-grid', null, sorted.map((inst) => renderCard(inst, { run, discovered: App.meta.codex.confs, onClick: opts.onPick ? (i) => opts.onPick(i) : null })));
+  modal(h('div', null, cards.length ? grid : h('p.dim', null, 'Empty.')), { title: `${title} (${cards.length})`, cls: 'wide' });
+}
+
+function showMenu() {
+  const run = App.run;
+  modal(h('div.menu-list', null,
+    h('button.btn', { onclick: () => { closeModal(); } }, 'Resume'),
+    h('button.btn', { onclick: () => { closeModal(); App.view = 'settings'; App.returnTo = 'run'; render(); } }, t('Settings')),
+    h('button.btn', { onclick: () => { closeModal(); showChronicle(run); } }, 'This life so far'),
+    h('button.btn', { onclick: () => { closeModal(); save(); App.view = 'title'; render(); } }, 'Save & return to title'),
+    h('button.btn.danger', { onclick: () => {
+      if (!confirm('Abandon this life? It will end as a death and be written on the Page.')) return;
+      closeModal();
+      import('../core/run.js').then((R) => { R.abandonRun(App.run); App.view = 'run'; render(); });
+    } }, 'Abandon this life'),
+    h('p.dim.small', null, `Seed ${run.seed}${run.daily ? ' · Daily ' + run.daily : ''} · Life ${run.lifeNo}${run.scrutiny ? ' · Scrutiny ' + run.scrutiny : ''}`),
+  ), { title: 'Pause' });
+}
+
+export function showChronicle(run) {
+  modal(h('div.chronicle', null, run.chronicle.slice().reverse().map((e) => h('p', null, h('span.seal.sm', null, REALMS[e.realm - 1].glyph), ' ', e.text))), { title: 'Chronicle of this life' });
+}
+
+// ------------------------------------------------------------ tooltips
+let tipEl = null;
+function tipBox() { if (!tipEl) { tipEl = h('div#tooltip'); tipEl.id = 'tooltip'; document.body.appendChild(tipEl); } return tipEl; }
+export function hideTip() { if (tipEl) tipEl.classList.remove('on'); }
+
+export function tipHTML(key) {
+  if (!key) return '';
+  const [kind, ...rest] = key.split(':');
+  const arg = rest.join(':');
+  switch (kind) {
+    case 'txt': return decodeURIComponent(arg);
+    case 'kw': return `<b>${arg}</b><br>${GLOSSARY[arg] || ''}`;
+    case 'relic': { const r = RELICS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}<br><i class="dim">${r.rarity}</i>` : ''; }
+    case 'law': { const r = LAWS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
+    case 'domain': { const r = DOMAINS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
+    case 'const': { const r = CONSTITUTIONS[arg]; return r ? `<b>${r.name}</b> <span class="zh">${r.zh}</span><br>${r.text}` : ''; }
+    case 'status': { const [k, n] = arg.split(':'); const s = STATUSES[k]; return s ? `<b>${s.name}</b> <span class="zh">${s.zh}</span><br>${s.desc(Number(n))}` : ''; }
+    case 'spirit': { const [k, n] = arg.split(':'); const s = SPIRITS[k]; return s ? `<b>${s.name}</b> (power ${n})<br>${s.desc(Number(n))}<br><i class="dim">Acts at the end of your turn.</i>` : ''; }
+    case 'conf': return arg.split(',').map((id) => { const cf = CONFLUENCES.find((x) => x.id === id); return cf ? `<b>${cf.name}</b> <span class="zh">${cf.zh}</span><br>${cf.hint}<br><i>${cf.text}</i>` : ''; }).join('<hr>');
+    case 'card': { const [id, up] = arg.split('+'); return cardTooltipHTML({ id, up: up || null }); }
+    default: { const k = decodeURIComponent(key); return GLOSSARY[k] ? `<b>${k}</b><br>${GLOSSARY[k]}` : ''; }
+  }
+}
+
+function showTipFor(el) {
+  const html = tipHTML(el.dataset.tip);
+  if (!html) return;
+  const box = tipBox();
+  box.innerHTML = html;
+  box.classList.add('on');
+  const r = el.getBoundingClientRect();
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let x = r.left + r.width / 2 - bw / 2;
+  let y = r.top - bh - 8;
+  if (y < 4) y = r.bottom + 8;
+  x = Math.max(4, Math.min(innerWidth - bw - 4, x));
+  y = Math.max(4, Math.min(innerHeight - bh - 4, y));
+  box.style.left = x + 'px';
+  box.style.top = y + 'px';
+}
+
+function installTooltips() {
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (el) showTipFor(el); else hideTip();
+  });
+  let lp = null;
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest('[data-tip]');
+    clearTimeout(lp);
+    if (!el) { hideTip(); return; }
+    lp = setTimeout(() => { showTipFor(el); setTimeout(hideTip, 3500); }, 380);
+  }, { passive: true });
+  document.addEventListener('touchend', () => clearTimeout(lp), { passive: true });
+  document.addEventListener('touchmove', () => clearTimeout(lp), { passive: true });
+}
+
+// ------------------------------------------------------------ keyboard
+const keyHandlers = [];
+export function onKey(fn) { keyHandlers.length = 0; keyHandlers.push(fn); }
+function installKeys() {
+  document.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Escape') { if (App.overlay) { closeModal(); return; } }
+    if (App.overlay) return;
+    if ((e.key === 'd' || e.key === 'D') && App.view === 'run' && App.run && App.run.screen !== 'combat') { showDeck(App.run.deck, 'Deck', App.run); return; }
+    for (const fn of keyHandlers) fn(e);
+  });
+}
+
+// ------------------------------------------------------------ dev tools
+function devPanel() {
+  const run = App.run;
+  const act = (fn) => () => { fn(); save(); render(); };
+  const box = h('div.dev-panel', null,
+    h('b', null, 'DEV'),
+    h('button', { onclick: act(() => { if (run.combat) { for (const e of run.combat.enemies) { e.hp = 0; e.alive = false; } run.combat.phase = 'won'; } }) }, 'Win fight'),
+    h('button', { onclick: act(() => { run.hp = run.maxHp; if (run.combat) run.combat.player.hp = run.combat.player.maxHp; }) }, 'Heal'),
+    h('button', { onclick: act(() => { run.stones += 500; }) }, '+500◈'),
+    h('button', { onclick: act(() => { run.gaze = Math.min(100, run.gaze + 20); }) }, '+20 Gaze'),
+    h('button', { onclick: act(() => { if (run.combat) run.combat.player.qi += 5; }) }, '+5 Qi'),
+    h('button', { onclick: () => import('../core/run.js').then((R) => { run.combat = null; R.beginBreakthrough(run); save(); render(); }) }, 'Breakthrough'),
+    h('button', { onclick: () => { const id = prompt('card id'); if (id && CARDS[id]) import('../core/run.js').then((R) => { R.addCardToDeck(run, id); save(); render(); }); } }, '+Card'),
+    h('button', { onclick: () => { const id = prompt('relic id'); if (id && RELICS[id]) import('../core/run.js').then((R) => { R.gainRelic(run, id); save(); render(); }); } }, '+Relic'),
+    h('button', { onclick: () => { const id = prompt('event id'); if (id) import('../core/run.js').then((R) => { R.startEvent(run, id); save(); render(); }); } }, 'Event'),
+    h('button', { onclick: () => { const ids = prompt('enemy ids (comma)'); if (ids) import('../core/run.js').then((R) => { R.startCombat(run, ids.split(',').map((s) => s.trim()), 'elite'); save(); render(); }); } }, 'Fight'),
+    h('button', { onclick: act(() => { App.meta.ink += 200; }) }, '+200 Ink'),
+  );
+  return box;
+}
+
+export { sfx };

@@ -140,4 +140,30 @@ export const CONFLUENCES = [
     hint: 'Three omens read in sequence.', text: 'Gain 3 Luck and 1 Qi.',
     effect(api) { api.apply(api.p, 'luck', 3); api.qi(1); },
   },
+  // ---- Fortune ----
+  {
+    id: 'cf_heaven_miscounts', name: 'Heaven Loses Count', zh: '天算有失', paths: ['fortune'],
+    test(plays) { return plays.filter((p) => p.tags.includes('omen')).length >= 5; },
+    hint: 'Read five omens in a single turn.', text: 'Double your Luck (gain at most 10).',
+    effect(api) { api.apply(api.p, 'luck', Math.min(10, api.st(api.p, 'luck'))); },
+  },
+  // ---- Fortune hybrids ----
+  {
+    id: 'cf_gamblers_blade', name: 'The Gambler\'s Blade', zh: '赌徒之剑', paths: ['fortune', 'sword'],
+    seq: ['fortune+omen', 'sword+attack'],
+    hint: 'Read an omen, then cut.', text: 'Gain Sword Intent equal to your Luck (at most 8).',
+    effect(api) { const l = Math.min(8, api.st(api.p, 'luck')); if (l) api.apply(api.p, 'intent', l); },
+  },
+  {
+    id: 'cf_blood_wager', name: 'Blood on the Table', zh: '血注', paths: ['fortune', 'blood'],
+    seq: ['blood+offering', 'fortune+omen'],
+    hint: 'Stake your blood on the dice.', text: 'Gain Luck equal to the HP you lost this turn (at most 6), and heal 3.',
+    effect(api) { const l = Math.min(6, api.hpLostTurn()); if (l) api.apply(api.p, 'luck', l); api.heal(3); },
+  },
+  {
+    id: 'cf_fixed_tomorrow', name: 'Tomorrow Is Already Won', zh: '明日已定', paths: ['fortune', 'time'],
+    seq: ['time+delay', 'fortune+omen'],
+    hint: 'Set tomorrow waiting, then cast the lots.', text: 'Your next 2 Omens are certain to succeed.',
+    effect(api) { api.apply(api.p, 'rigged', 2); },
+  },
 ];

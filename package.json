@@ -1,1 +1,1 @@
-{"type":"module","name":"unwritten","version":"0.1.0","private":true,"scripts":{"test":"node --test tests/","sim":"node tools/sim.js"}}
+{"type":"module","name":"unwritten","version":"0.1.0","private":true,"scripts":{"test":"node --test","sim":"node tools/sim.js"}}

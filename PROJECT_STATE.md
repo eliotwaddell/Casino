@@ -43,10 +43,21 @@ Fortune 运 (Omens/luck; manipulated odds) · Neutral 气.
 - Saves: localStorage `unwritten.meta.v1`, `unwritten.run.v1` (versioned, migrate in save.js).
 
 ## Status
-See bottom log. Keep this file short; update after each milestone.
+Playable end to end in the browser (serve repo root statically, open index.html). 5 paths (Sword, Blood, Time, Soul,
+Fortune), 9 realms + tribulations, Laws/Domains/Dao Seed, ~24 Confluences, ~53 events, ~35 relics, meta (Ink,
+Recollections, unlocks, Scrutiny 0–9, Codex, Chronicle, achievements, sovereign titles, daily trial), both endings.
+370 tests green. UI verified in Chromium at 1366×800 and 390×844 (title → life → death → new life; realm 7–9 combat,
+market, summit, Sovereign and Tear-the-Ledger endings) with zero runtime errors.
+Dev: `?dev=1` shows the dev panel. Engine bot is importable in-page from `/tools/bot.js` for fast-forward testing.
+
+Next (Phase 4): balance (late realms easier than mid), Simplified Chinese content pass, more events/relics per realm,
+consumable pills, audio polish, art pass on enemy medallions.
 
 ## Log
-- Phase 1 start: identity, engine skeleton.
+- Phase 1: identity, engine skeleton, seeded RNG, combat, run/map, meta. Bot + sim + curve tools.
+- Phase 2: Time & Soul paths, Laws/Domains, Confluences, events, rivals, alignment, Gaze enforcers.
+- Phase 3: Fortune path + 26 more events (agents), 370 tests, full DOM UI + ink/jade stylesheet, Playwright pass
+  (fixed: card padding % bug, CSS custom props in h(), SVG namespace for map lines, flex whitespace in card text).
 
 ## Content guide (for contributors/agents)
 - Cards: `src/data/cards/<path>.js` arrays. Text tokens `{key}` must exist in `vals`. Keys starting `dmg` preview as
@@ -56,4 +67,4 @@ See bottom log. Keep this file short; update after each milestone.
 - Statuses: `src/data/statuses.js` (hooks: onTurnStart, onTurnEnd, onCardPlayed, onPlayerHpLost, addAttack,
   mulAttack, modGuard, modCost, extraPlays, onEnemyDeath...). Relics/laws/domains/constitutions use the same hooks.
 - Enemies: `src/data/enemies.js` at Realm-1 scale; `ENCOUNTERS[realm-1]`. Events: `src/data/events.js`.
-- Always run `node --test tests/` and `node tools/sim.js 60` after content changes (sim must report no CRASH).
+- Always run `npm test` and `node tools/sim.js 60` after content changes (sim must report no CRASH).

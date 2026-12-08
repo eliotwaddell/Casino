@@ -181,4 +181,30 @@ export const RELICS = {
     text: 'Whenever you take attack damage, the attacker takes the same amount.',
     onPlayerAttacked(api, s, { src, dealt }) { if (src && src.alive && dealt > 0) api.damage(src, dealt, { raw: true }); },
   },
+  // ---- fortune affinity (omen hooks: modOmen / onOmen, read by omen() in cards/fortune.js) ----
+  golden_toad: {
+    name: 'Three-Legged Golden Toad', zh: '金蟾', rarity: 'common', glyph: '蟾', path: 'fortune',
+    text: 'Whenever an Omen fails, gain 1 extra Luck.',
+    onOmen(api, s, { ok }) { if (!ok) api.apply(api.p, 'luck', 1); },
+  },
+  lopsided_coin: {
+    name: 'Lopsided Coin', zh: '偏心钱', rarity: 'common', glyph: '钱', path: 'fortune',
+    text: 'The first Omen you roll each battle is certain to succeed.',
+    onCombatStart(api) { api.apply(api.p, 'rigged', 1); },
+  },
+  beckoning_cat: {
+    name: 'Beckoning Cat', zh: '招财猫', rarity: 'uncommon', glyph: '猫', path: 'fortune',
+    text: 'Whenever an Omen succeeds, gain 3 Guard (scales).',
+    onOmen(api, s, { ok }) { if (ok) api.guard(3); },
+  },
+  stick_tube: {
+    name: 'Jade Fortune-Stick Tube', zh: '玉签筒', rarity: 'uncommon', glyph: '签', path: 'fortune',
+    text: 'Omens are 10% more likely to succeed.',
+    modOmen(api, s, chance) { return chance + 0.1; },
+  },
+  heaven_dice: {
+    name: 'Dice of the Heavenly Court', zh: '天庭骰', rarity: 'rare', glyph: '骰', path: 'fortune',
+    text: 'Whenever an Omen succeeds, deal 4 damage to a random foe (scales). With 10+ Luck, 8 instead.',
+    onOmen(api, s, { ok }) { if (ok && !api.over()) api.damage(null, api.st(api.p, 'luck') >= 10 ? 8 : 4); },
+  },
 };

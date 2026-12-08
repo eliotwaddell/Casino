@@ -701,7 +701,14 @@ export function resolveChoice(c, picks) {
   if (picks.length < pd.min && !(pd.skippable && picks.length === 0)) return { ok: false, why: 'min' };
   c.pending = null;
   const api = makeApi(c);
-  const chosen = picks.map((i) => pd.options[i]).filter(Boolean);
+  // options may hold card instances ({inst}); after a save/load (JSON round-trip) those are copies, so re-bind by cuid
+  const zones = [c.hand, c.draw, c.discard, c.exhaust];
+  const rebind = (o) => {
+    if (!o || !o.inst || o.inst.cuid == null) return o;
+    for (const z of zones) { const live = z.find((x) => x.cuid === o.inst.cuid); if (live) return live === o.inst ? o : { ...o, inst: live }; }
+    return o;
+  };
+  const chosen = picks.map((i) => rebind(pd.options[i])).filter(Boolean);
   const s = pd.src || {};
   let fn = null;
   if (s.type === 'card') fn = CARDS[s.id]?.onChoose;

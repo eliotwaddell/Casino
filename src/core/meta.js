@@ -64,7 +64,8 @@ export function concludeLife(meta, run) {
   const el = run.stats.elites * 2; ink += el; if (el) lines.push([`Elites defeated (${run.stats.elites})`, el]);
   const tr = run.stats.tribs * 3; ink += tr; if (tr) lines.push([`Tribulations endured (${run.stats.tribs})`, tr]);
   let newConf = 0;
-  for (const id of run.confFound) if (!meta.codex.confs[id]) newConf++;
+  meta.inked = meta.inked || {};
+  for (const id of run.confFound) if (!meta.inked[id]) { newConf++; meta.inked[id] = true; }
   if (newConf) { ink += newConf * 5; lines.push([`New Confluences inked (${newConf})`, newConf * 5]); }
   if (out === 'sovereign') { ink += 60; lines.push(['Ascended as Sovereign', 60]); }
   if (out === 'transcend') { ink += 150; lines.push(['Tore the Ledger of Heaven', 150]); }

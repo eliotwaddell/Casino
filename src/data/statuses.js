@@ -87,6 +87,30 @@ export const STATUSES = {
   multitude: { name: 'Procession', zh: '百鬼', kind: 'power', desc: () => 'Your spirits act twice each turn.' },
   // --- fortune ---
   luck: { name: 'Luck', zh: '运', kind: 'buff', desc: (n) => `${n} Luck. Each Luck tilts Omens toward success.` },
+  // --- fortune (omen hooks are read by omen() in cards/fortune.js) ---
+  loadedDice: {
+    name: 'Loaded Dice', zh: '灌铅骰', kind: 'power', desc: (n) => `The first ${n} Omen(s) you roll each turn always succeed.`,
+  },
+  rigged: { name: 'Rigged', zh: '做局', kind: 'buff', desc: (n) => `Your next ${n} Omen(s) are certain to succeed.` },
+  secondChance: {
+    name: 'Second Glance', zh: '再卜', kind: 'buff', desc: (n) => `This turn, the next ${n} failed Omen(s) are rolled again.`,
+    onTurnEnd(api, s) { if (s.owner.isPlayer) delete s.owner.st.secondChance; },
+  },
+  favoured: {
+    name: 'Heaven\'s Favourite', zh: '天眷', kind: 'power', desc: (n) => `Successful Omens also grant ${n} Luck.`,
+    onOmen(api, s, { ok }) { if (ok && s.owner.isPlayer) api.apply(api.p, 'luck', s.n); },
+  },
+  luckDebt: {
+    name: 'Luck Debt', zh: '运债', kind: 'debuff', desc: (n) => `At the start of your turn, repay ${n} Luck. Lose 3 HP for each Luck you cannot repay.`,
+    onTurnStart(api, s) {
+      if (!s.owner.isPlayer) return;
+      const pay = Math.min(s.n, api.st(api.p, 'luck'));
+      const short = s.n - pay;
+      delete api.p.st.luckDebt;
+      if (pay) api.apply(api.p, 'luck', -pay);
+      if (short) { api.say('Heaven collects its debt.'); api.loseHp(api.p, 3 * short); }
+    },
+  },
   // --- neutral powers ---
   ironskin: { name: 'Iron Skin', zh: '铁皮', kind: 'power', desc: () => 'Guard no longer fades between turns.' },
   defiance: {

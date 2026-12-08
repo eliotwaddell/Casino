@@ -1,0 +1,313 @@
+// Non-combat run screens.
+import { h } from '../dom.js';
+import { App, registerScreen, render, save, setRun, showDeck, modal, closeModal, onKey, showChronicle } from '../app.js';
+import { CARDS, RELICS, REALMS, PATHS, LAWS, DOMAINS, EVENTS, ENEMIES } from '../../data/index.js';
+import * as R from '../../core/run.js';
+import { renderCard } from '../cardview.js';
+import { breakthroughFX, banner, toast } from '../fx.js';
+import { sfx, setMood } from '../audio.js';
+import { concludeLife } from '../../core/meta.js';
+import { clearRun } from '../../core/save.js';
+import { t } from '../../i18n.js';
+
+const act = (fn) => (...a) => { const r = fn(...a); save(); render(); return r; };
+
+const NODE = {
+  battle: ['斗', 'Battle', 'Foes of this realm.'],
+  elite: ['煞', 'Elite', 'A dangerous foe. Defeat it for a treasure.'],
+  event: ['缘', 'Encounter', 'Fate — fortune or calamity.'],
+  market: ['市', 'Market', 'Buy techniques and treasures; pay to forget a technique.'],
+  rest: ['关', 'Seclusion', 'Recuperate, refine a technique, or contemplate your Dao.'],
+  secret: ['秘', 'Secret Realm', 'A hidden place of great reward and great risk.'],
+  enforcer: ['罚', 'Heaven\'s Enforcer', 'Heaven\'s Gaze has fallen here. An Enforcer of the Ordinance waits.'],
+  ambush: ['伏', 'Ambush', 'Someone has been hunting you.'],
+};
+
+// ------------------------------------------------------------ remember (start-of-life technique)
+registerScreen('remember', (root) => {
+  const run = App.run;
+  const opts = run.rememberOptions || [];
+  root.appendChild(h('div.panel.center', null,
+    h('h2', null, 'A technique surfaces from a former life'),
+    h('p.dim', null, 'The Page lets one memory through. Choose it, or let it sink.'),
+    h('div.card-row', null, opts.map((id) => renderCard({ id }, { run, onClick: act(() => R.rememberTechnique(run, id)) }))),
+    h('button.btn.ghost', { onclick: act(() => R.rememberTechnique(run, null)) }, 'Let it sink')));
+});
+
+// ------------------------------------------------------------ map
+registerScreen('map', (root) => {
+  const run = App.run;
+  setMood('calm');
+  const Rm = REALMS[run.realm - 1];
+  const m = run.map;
+  const avail = R.availableNodes(run);
+  const isAvail = (li, i) => avail.some((a) => a.li === li && a.i === i);
+  const head = h('div.map-head', null,
+    h('div.realm-title', null, h('span.big-glyph', null, Rm.glyph), h('div', null, h('h2', null, `${Rm.name} `, h('span.zh', null, Rm.zh)), h('p.lore', null, Rm.lore))),
+    h('div.realm-info', null,
+      h('p', null, h('b', null, 'Realm power: '), Rm.power),
+      Rm.perfect ? h('p', { class: Rm.perfect.check(run) ? 'ok' : 'dim' }, h('b', null, 'Perfect Breakthrough: '), Rm.perfect.text, Rm.perfect.check(run) ? ' ✓' : '') : null,
+      h('p.dim.small', null, `Cultivation ×${Rm.potency} · ${Rm.qi} Qi · Foes ×${Rm.hpMul} HP`)));
+  const layers = m.layers.slice();
+  const mapEl = h('div.map');
+  // tribulation at the top
+  const tribAvail = avail.some((a) => a.li === 'trib');
+  const T = ENEMIES[Rm.tribulation];
+  mapEl.appendChild(h('div.map-layer.trib', null, h('button', {
+    class: 'node trib' + (tribAvail ? ' avail' : ''), disabled: !tribAvail,
+    'data-tip': 'txt:' + encodeURIComponent(`<b>${T.title || 'Tribulation'}: ${T.name}</b><br>${T.lore || ''}<br><i>Survive it to break through to ${run.realm < 9 ? REALMS[run.realm].name : 'the summit'}.</i>`),
+    onclick: act(() => R.chooseNode(run, 'trib', 0)),
+  }, h('span.ng', null, '劫'), h('span.nl', null, 'Tribulation'))));
+  for (let li = layers.length - 1; li >= 0; li--) {
+    const row = h('div.map-layer', { 'data-li': li }, layers[li].map((node) => {
+      const [g, label, desc] = NODE[node.type] || ['?', node.type, ''];
+      const here = m.pos && m.pos.li === li && m.pos.i === node.i;
+      const av = isAvail(li, node.i);
+      return h('button', {
+        class: `node n-${node.type}` + (av ? ' avail' : '') + (node.done ? ' done' : '') + (here ? ' here' : ''),
+        disabled: !av, 'data-li': li, 'data-i': node.i,
+        'data-tip': 'txt:' + encodeURIComponent(`<b>${label}</b><br>${desc}`),
+        onclick: () => { sfx('click'); act(() => R.chooseNode(run, li, node.i))(); },
+      }, h('span.ng', null, g), h('span.nl', null, label));
+    }));
+    mapEl.appendChild(row);
+  }
+  const wrap = h('div.map-wrap', null, h('svg.map-lines', { xmlns: 'http://www.w3.org/2000/svg' }), mapEl);
+  root.appendChild(head);
+  root.appendChild(wrap);
+  const future = run.future.filter((f) => !f.done);
+  root.appendChild(h('div.map-foot', null,
+    h('button.btn.ghost', { onclick: () => showChronicle(run) }, 'Chronicle'),
+    future.length ? h('span.dim.small', null, `Fate is gathering: ${future.length} consequence${future.length > 1 ? 's' : ''} await you.`) : null,
+    run.gaze >= 30 ? h('span.warn.small', null, 'Heaven\'s Gaze rests on you: Enforcers roam, tribulations grow harsher.') : null));
+  requestAnimationFrame(() => drawLines(wrap, run));
+  onKey((e) => {
+    const n = Number(e.key);
+    if (n >= 1 && n <= avail.length) { const a = avail[n - 1]; act(() => R.chooseNode(run, a.li, a.i))(); }
+  });
+});
+
+function drawLines(wrap, run) {
+  const svg = wrap.querySelector('svg');
+  if (!svg) return;
+  const wr = wrap.getBoundingClientRect();
+  svg.setAttribute('width', wr.width); svg.setAttribute('height', wr.height);
+  const m = run.map;
+  const center = (el) => { const r = el.getBoundingClientRect(); return [r.left - wr.left + r.width / 2, r.top - wr.top + r.height / 2]; };
+  let paths = '';
+  for (let li = 0; li < m.layers.length; li++) {
+    for (const node of m.layers[li]) {
+      const a = wrap.querySelector(`.node[data-li="${li}"][data-i="${node.i}"]`);
+      if (!a) continue;
+      const targets = li === m.layers.length - 1 ? [wrap.querySelector('.node.trib')] : node.links.map((i) => wrap.querySelector(`.node[data-li="${li + 1}"][data-i="${i}"]`));
+      for (const b of targets) {
+        if (!b) continue;
+        const [x1, y1] = center(a), [x2, y2] = center(b);
+        const mx = (x1 + x2) / 2 + (Math.sin(x1 + y2) * 14);
+        const walked = node.done && (b.classList.contains('done') || b.classList.contains('here'));
+        paths += `<path d="M${x1},${y1} Q${mx},${(y1 + y2) / 2} ${x2},${y2}" class="${walked ? 'walked' : ''}"/>`;
+      }
+    }
+  }
+  svg.innerHTML = paths;
+}
+
+// ------------------------------------------------------------ reward
+registerScreen('reward', (root) => {
+  const run = App.run;
+  const rw = run.reward;
+  const title = { boss: 'The Tribulation Passes', elite: 'Spoils of Battle', battle: 'Spoils of Battle', contemplate: 'Contemplation', event: 'A Gift of Fate' }[rw.kind] || 'Spoils';
+  const newConfs = (run.newConfs || []);
+  run.newConfs = [];
+  root.appendChild(h('div.panel.center.reward', null,
+    h('h2', null, title),
+    rw.stones ? h('p.gain', null, h('i', null, '◈'), ` +${rw.stones} spirit stones`) : null,
+    rw.purged ? h('p.gain', null, 'Your Afflictions are purged.') : null,
+    rw.relic ? h('div.relic-offer', { class: rw.relicTaken ? 'taken' : '' },
+      h('span.relic-big', null, RELICS[rw.relic].glyph),
+      h('div', null, h('b', null, RELICS[rw.relic].name), ' ', h('span.zh', null, RELICS[rw.relic].zh), h('p', null, RELICS[rw.relic].text)),
+      rw.relicTaken ? h('span.dim', null, 'Taken') : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('heal'); }) }, t('Take'))) : null,
+    rw.cards.length ? h('h3', null, rw.cardTaken ? 'Technique learned' : t('Choose a technique')) : null,
+    rw.cards.length && !rw.cardTaken ? h('div.card-row', null, rw.cards.map((id) => renderCard({ id }, { run, discovered: App.meta.codex.confs, onClick: act(() => { R.takeRewardCard(run, id); sfx('card', 3); }) }))) : null,
+    h('div.row', null,
+      !rw.cardTaken && run.rerolls > 0 && rw.cards.length ? h('button.btn.ghost', { onclick: act(() => R.rerollReward(run)) }, `Reroll (${run.rerolls})`) : null,
+      h('button.btn', { onclick: act(() => R.leaveReward(run)) }, rw.cardTaken || !rw.cards.length ? 'Continue' : 'Skip')),
+  ));
+  for (const id of newConfs) void id;
+  onKey((e) => { if (e.key === 'Enter') act(() => R.leaveReward(run))(); const n = Number(e.key); if (!rw.cardTaken && n >= 1 && n <= rw.cards.length) act(() => R.takeRewardCard(run, rw.cards[n - 1]))(); });
+});
+
+// ------------------------------------------------------------ event
+registerScreen('event', (root) => {
+  const run = App.run;
+  const ev = EVENTS.find((e) => e.id === run.event.id);
+  const done = run.event.done;
+  const text = R.eventText(run);
+  root.appendChild(h('div.panel.event', null,
+    h('div.event-art', null, h('span', null, ev.glyph || '缘')),
+    h('div.event-body', null,
+      h('h2', null, ev.title, ' ', h('span.zh', null, ev.zh || '')),
+      ev.secret ? h('p.tag', null, 'Secret Realm 秘境') : null,
+      h('p.event-text', null, text),
+      run.event.result ? h('p.event-result', null, run.event.result) : null,
+      done
+        ? h('button.btn', { onclick: act(() => R.leaveEvent(run)) }, 'Continue')
+        : h('div.choices', null, R.eventChoices(run).map((ch) => h('button', { class: 'choice' + (ch.ok ? '' : ' locked'), disabled: !ch.ok, onclick: act(() => { sfx('click'); R.chooseEvent(run, ch.i); }) },
+          h('span.ct', null, ch.text), ch.hint ? h('span.ch', null, ch.hint) : null))))));
+  onKey((e) => {
+    if (done && e.key === 'Enter') return act(() => R.leaveEvent(run))();
+    const n = Number(e.key);
+    const chs = R.eventChoices(run);
+    if (!done && n >= 1 && n <= chs.length && chs[n - 1].ok) act(() => R.chooseEvent(run, chs[n - 1].i))();
+  });
+});
+
+// ------------------------------------------------------------ market
+registerScreen('market', (root) => {
+  const run = App.run;
+  const m = run.market;
+  const price = (p) => h('span', { class: 'price' + (run.stones >= p ? '' : ' poor') }, `◈ ${p}`);
+  root.appendChild(h('div.panel.market', null,
+    h('h2', null, 'Tide Market Caravan ', h('span.zh', null, '潮市')),
+    h('p.dim', null, m.black ? 'A merchant recognizes your infamy and opens a hidden drawer.' : 'Silk awnings, haggling voices, and the smell of pill smoke.'),
+    h('div.shop-cards', null, m.cards.map((it, i) => h('div', { class: 'shop-item' + (it.sold ? ' sold' : '') },
+      renderCard({ id: it.id }, { run, discovered: App.meta.codex.confs, onClick: it.sold ? null : act(() => { if (R.buy(run, 'card', i)) sfx('qi'); else toast('Not enough spirit stones.'); }) }),
+      it.sold ? h('span.dim', null, 'Sold') : price(it.price)))),
+    h('div.shop-row', null,
+      m.relics.map((it, i) => h('button', { class: 'shop-relic' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'relic:' + it.id, onclick: act(() => { if (!R.buy(run, 'relic', i)) toast('Not enough spirit stones.'); }) },
+        h('span.relic-big', null, RELICS[it.id].glyph), h('span', null, RELICS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
+      h('button', { class: 'shop-relic service' + (m.removed ? ' sold' : ''), disabled: m.removed, onclick: act(() => { if (!R.buy(run, 'remove')) toast('Not enough spirit stones.'); }) },
+        h('span.relic-big', null, '忘'), h('span', null, 'Forget a technique'), m.removed ? h('span.dim', null, 'Done') : price(m.removePrice)),
+      m.forbidden ? h('div', { class: 'shop-item forbidden' + (m.forbidden.sold ? ' sold' : '') },
+        renderCard({ id: m.forbidden.id }, { run, onClick: m.forbidden.sold ? null : act(() => { if (!R.buy(run, 'forbidden')) toast('Not enough spirit stones.'); }) }),
+        h('span.warn.small', null, 'Forbidden: +4 Gaze, +1 Infamy'), m.forbidden.sold ? h('span.dim', null, 'Sold') : price(m.forbidden.price)) : null),
+    h('button.btn', { onclick: act(() => R.leaveMarket(run)) }, t('Leave'))));
+});
+
+// ------------------------------------------------------------ rest
+registerScreen('rest', (root) => {
+  const run = App.run;
+  const rs = run.rest;
+  const heal = Math.round(run.maxHp * 0.3);
+  root.appendChild(h('div.panel.center.rest', null,
+    h('div.rest-art', null, '关'),
+    h('h2', null, 'Closed-Door Seclusion ', h('span.zh', null, '闭关')),
+    rs.done ? h('p.event-result', null, rs.result || 'You emerge.') : h('div.choices.wide', null,
+      h('button.choice', { onclick: act(() => R.restAction(run, 'heal')) }, h('span.ct', null, 'Recuperate 调息'), h('span.ch', null, `Heal ${heal} HP`)),
+      h('button.choice', { disabled: !R.promptCandidates(run, 'refine').length, onclick: act(() => R.restAction(run, 'refine')) }, h('span.ct', null, 'Refine 精炼'), h('span.ch', null, run.realm >= 3 ? 'Refine a technique (some may branch two ways)' : 'Refine a technique')),
+      h('button.choice', { onclick: act(() => R.restAction(run, 'contemplate')) }, h('span.ct', null, 'Contemplate 参悟'), h('span.ch', null, `Choose a technique of your ${PATHS[R.mainPath(run) || 'neutral'].name} path`))),
+    rs.done ? h('button.btn', { onclick: act(() => R.leaveRest(run)) }, 'Emerge') : null));
+});
+
+// ------------------------------------------------------------ prompt (deck selection)
+registerScreen('prompt', (root) => {
+  const run = App.run;
+  const pr = run.prompt;
+  const titles = { remove: 'Forget a technique', refine: 'Refine a technique', transform: 'Transform a technique', duplicate: 'Duplicate a technique' };
+  const cands = R.promptCandidates(run, pr.kind);
+  const grid = h('div.card-grid');
+  for (const inst of cands) {
+    const d = CARDS[inst.id];
+    if (pr.kind === 'refine' && d.upgrades) {
+      const branches = Object.keys(d.upgrades).filter((k) => k === 'a' || run.realm >= 3);
+      grid.appendChild(renderCard(inst, { run, onClick: () => previewRefine(inst, branches) }));
+    } else grid.appendChild(renderCard(inst, { run, onClick: act(() => R.resolvePrompt(run, inst.uid)) }));
+  }
+  root.appendChild(h('div.panel', null,
+    h('h2', null, titles[pr.kind] + (pr.count > 1 ? ` (${pr.count} remaining)` : '')),
+    cands.length ? grid : h('p.dim', null, 'Nothing qualifies.'),
+    h('button.btn.ghost', { onclick: act(() => R.resolvePrompt(run, null)) }, 'Skip')));
+
+  function previewRefine(inst, branches) {
+    const body = h('div.refine-preview', null,
+      h('div.col', null, h('p.dim', null, 'Now'), renderCard(inst, { run })),
+      h('div.arrow', null, '→'),
+      branches.map((b) => h('div.col', null, h('p.dim', null, branches.length > 1 ? `Path ${b.toUpperCase()}` : 'Refined'),
+        renderCard({ ...inst, up: b }, { run, onClick: () => { closeModal(); R.resolvePrompt(run, inst.uid, b); sfx('heal'); save(); render(); } }))));
+    modal(body, { title: 'Choose the refinement', cls: 'wide' });
+  }
+});
+
+// ------------------------------------------------------------ breakthrough
+registerScreen('breakthrough', (root) => {
+  const run = App.run;
+  const bt = run.breakthrough;
+  const T = REALMS[bt.to - 1];
+  if (!bt.shown) {
+    bt.shown = true; save();
+    sfx('breakthrough');
+    breakthroughFX(T, bt.perfect).then(() => render());
+    root.appendChild(h('div.bt-hold'));
+    return;
+  }
+  const choice = bt.choice;
+  let choiceEl = null;
+  if (choice) {
+    const opts = choice.options.map((id) => {
+      let name, zh, text;
+      if (choice.kind === 'seed') { name = `Seed of ${PATHS[id].name}`; zh = PATHS[id].zh + '种'; text = PATHS[id].desc; }
+      if (choice.kind === 'law') ({ name, zh, text } = LAWS[id]);
+      if (choice.kind === 'domain') ({ name, zh, text } = DOMAINS[id]);
+      return h('button.choice.big', { onclick: act(() => R.completeBreakthrough(run, id)) }, h('span.ct', null, name, ' ', h('span.zh', null, zh)), h('span.ch', null, text));
+    });
+    choiceEl = h('div', null, h('h3', null, { seed: 'Plant your Dao Seed', law: 'Choose the Law you will bear', domain: 'Unfurl your Domain' }[choice.kind]), h('div.choices', null, opts));
+  }
+  root.appendChild(h('div.panel.center.breakthrough', null,
+    h('div.bt-static-glyph', null, T.glyph),
+    h('h1', null, T.name, ' ', h('span.zh', null, T.zh)),
+    bt.perfect ? h('p.perfect', null, 'Perfect Breakthrough — Heaven grants you a treasure.') : null,
+    h('p.lore', null, T.lore),
+    h('div.bt-gains', null,
+      h('p', null, h('b', null, 'Realm power: '), T.power),
+      h('p', null, `Cultivation ×${REALMS[bt.from - 1].potency} → ×${T.potency}. Max HP +${T.maxHpGain}. Your body is restored.`),
+      h('p.warn', null, 'Heaven\'s Gaze rises.')),
+    choiceEl || h('button.btn.big', { onclick: act(() => R.completeBreakthrough(run)) }, 'Step into the new realm')));
+});
+
+// ------------------------------------------------------------ summit
+registerScreen('summit', (root) => {
+  const run = App.run;
+  const ready = R.trueEndingReady(run);
+  root.appendChild(h('div.panel.center.summit', null,
+    h('div.bt-static-glyph', null, '尊'),
+    h('h1', null, 'The Summit of the Nine Realms'),
+    h('p.lore', null, 'The Heavenly Scribe lies broken. Above you there is only the Ledger itself, open, waiting. A seat has been prepared for you — carved, you notice, long before you were born.'),
+    h('div.choices', null,
+      h('button.choice.big', { onclick: act(() => R.summitChoice(run, 'ascend')) }, h('span.ct', null, 'Take the Sovereign\'s seat'), h('span.ch', null, 'End this life in triumph. Your name will be written as Sovereign — written, all the same.')),
+      h('button', { class: 'choice big' + (ready ? '' : ' locked'), disabled: !ready, onclick: act(() => R.summitChoice(run, 'tear')) },
+        h('span.ct', null, 'Tear the Ledger'),
+        h('span.ch', null, ready ? 'Heaven\'s full Gaze is upon you, and you hold a piece of its book. Tear the rest.' : 'The Page is silent. Something is missing — a piece of Heaven\'s own book, and Heaven\'s undivided attention.'))),
+  ));
+});
+
+// ------------------------------------------------------------ end of a life
+registerScreen('end', (root) => {
+  const run = App.run;
+  if (!run.endSummary) {
+    run.endSummary = concludeLife(App.meta, run);
+    clearRun();
+    save();
+  }
+  const s = run.endSummary;
+  const out = run.end.outcome;
+  const Rm = REALMS[run.realm - 1];
+  const head = out === 'death'
+    ? [h('h1.death', null, 'The Page Remembers'), h('p.lore', null, `Life ${run.lifeNo} ended in the ${Rm.name} realm, slain by ${run.deathBy}. Time folds. The dawn of your Awakening returns — but the Page has one more line on it.`)]
+    : out === 'transcend'
+      ? [h('h1.gold', null, 'Unwritten'), h('p.lore', null, 'The Ledger tears like old silk. For the first time since the world began, a being exists whose fate no one wrote. On the Unwritten Page, in your own hand, there is finally a name.')]
+      : [h('h1.gold', null, 'Sovereign'), h('p.lore', null, 'You sit upon the summit of the Nine Realms. The world bows. Somewhere, a brush writes your title into the Ledger, as it was always going to.')];
+  root.appendChild(h('div.panel.center.end', null,
+    h('div.bt-static-glyph', { class: out === 'death' ? 'death' : 'gold' }, out === 'death' ? '死' : out === 'transcend' ? '无' : '尊'),
+    ...head,
+    s.title ? h('div.title-card', null, h('div.tz', null, s.title.zh), h('div.te', null, s.title.name), h('p', null, s.title.epitaph)) : null,
+    h('div.ink-tally', null, h('h3', null, 'Ink written onto the Page'), s.lines.map(([l, n]) => h('div.tally-line', null, h('span', null, l), h('b', null, `+${n}`))), h('div.tally-line.total', null, h('span', null, 'Total'), h('b', null, `+${s.ink} 墨`))),
+    s.unlocked.length ? h('div.unlocks', null, s.unlocked.map((u) => h('p.unlock', null, '✦ ', u))) : null,
+    h('div.stats-row', null,
+      stat('Foes slain', run.stats.kills), stat('Greatest blow', run.stats.maxHit), stat('Confluences', run.confFound.length), stat('Heaven\'s Gaze', run.gaze), stat('Techniques', run.deck.length)),
+    h('div.row', null,
+      h('button.btn.big', { onclick: () => { setRun(null); App.view = 'page'; render(); } }, 'To the Unwritten Page'),
+      h('button.btn', { onclick: () => { setRun(null); App.view = 'newlife'; render(); } }, 'Begin anew'))));
+  function stat(l, v) { return h('div.stat', null, h('b', null, String(v)), h('span', null, l)); }
+});
+
+void banner; void showDeck;

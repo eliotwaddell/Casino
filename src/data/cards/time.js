@@ -33,9 +33,9 @@ export const TIME = [
   },
   {
     id: 'ti_rewind', name: 'Rewind', zh: '倒流', path: P, type: 'skill', rarity: 'uncommon', cost: 1, target: 'none',
-    vals: {}, text: 'Return the last card you played this turn to your hand. It costs 0 this turn.',
+    vals: {}, text: 'Return the last card you played this turn (not a Rewind) to your hand. It costs 0 this turn. [Consume].', consume: true,
     upgrades: { a: { cost: 0 } },
-    canPlay(api) { return api.c.turnPlays.length > 0; },
+    canPlay(api) { const l = api.c.turnPlays[api.c.turnPlays.length - 1]; return !!l && l.id !== 'ti_rewind'; },
     play(api) {
       const c = api.c;
       const last = c.turnPlays[c.turnPlays.length - 1];

@@ -12,7 +12,10 @@ import { RELICS } from './relics.js';
 import { LAWS, DOMAINS, CONSTITUTIONS, ORIGINS } from './fate.js';
 import { ENEMIES, ENCOUNTERS } from './enemies.js';
 import { CONFLUENCES } from './confluences.js';
-import { EVENTS } from './events.js';
+import { EVENTS as EVENTS1 } from './events.js';
+import { EVENTS2 } from './events2.js';
+
+const EVENTS = [...EVENTS1, ...EVENTS2];
 
 export const CARD_LIST = [...NEUTRAL, ...SWORD, ...BLOOD, ...TIME, ...SOUL, ...FORTUNE];
 export const CARDS = Object.fromEntries(CARD_LIST.map((c) => [c.id, c]));
