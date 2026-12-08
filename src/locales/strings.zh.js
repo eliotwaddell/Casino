@@ -22,6 +22,18 @@ export const STRINGS_ZH = {
   'You sit in silence.': '你静坐无言。',
   'You emerge.': '你出关了。',
   'Swallowed a {0}.': '服下一颗{0}。',
+  '{0} spirit stones (your pill pouch is full)': '{0}枚灵石（你的丹囊已满）',
+  // ---- late-realm foes and treasures (statuses.js / enemies.js / relics.js)
+  'The Titan smelts one of your spent techniques away for this battle, and grows on the slag.': '巨人把你一门用过的功法熔去，本场战斗不复存在，又靠那熔渣长大了一圈。',
+  'The bound souls are set free.': '被缚的魂重获自由。',
+  '{0}: "Answered."': '{0}："答上来了。"',
+  '{0}: "Insufficient."': '{0}："不足。"',
+  '{0} clamps one of your techniques.': '{0}夹住了你的一门功法。',
+  '{0} repays cause with effect.': '{0}以果偿因。',
+  'A thread is cut. The loom shudders.': '一根线断了。织机一阵颤抖。',
+  'The bellows breathe: your furnace can Smelt again.': '风箱一呼：你的炉可以再次熔炼了。',
+  'The leaf falls. The seed is a seed again.': '叶落。种子重又是一颗种子。',
+  'The scissors close.': '剪刀合上了。',
   // ---- combat messages
   '{0}\'s fate is severed.': '{0}的命数已被斩断。',
   'Your blood refuses to stop.': '你的血拒绝停下。',
