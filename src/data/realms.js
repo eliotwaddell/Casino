@@ -1,10 +1,11 @@
 // The Nine Realms. potency multiplies all card damage/guard/heal. hpMul/dmgMul scale foes native to that realm.
+// foeHp is an extra HP multiplier for ordinary and elite foes only bossHp is the same for tribulations.
 // layers: map layers before the Tribulation. perfect: optional requirement for a Perfect Breakthrough.
 
 export const REALMS = [
   {
     n: 1, id: 'kindling', name: 'Kindling', zh: '引火', glyph: '火',
-    potency: 1.0, qi: 3, draw: 5, reservoir: 0, hpMul: 1, dmgMul: 1, layers: 3, maxHpGain: 0,
+    potency: 1.0, qi: 3, draw: 5, reservoir: 0, hpMul: 1, dmgMul: 1, layers: 3, maxHpGain: 0, foeHp: 1, bossHp: 1,
     lore: 'A spark is struck in the dark of the body. Mortals call it talent; the Ledger calls it a clerical error.',
     power: 'Qi gathers: 3 Qi each turn.',
     tribulation: 'trib_fever',
@@ -12,7 +13,7 @@ export const REALMS = [
   },
   {
     n: 2, id: 'vein', name: 'Flowing Vein', zh: '通脉', glyph: '脉',
-    potency: 1.25, qi: 3, draw: 5, reservoir: 2, hpMul: 1.3, dmgMul: 1.15, layers: 4, maxHpGain: 8,
+    potency: 1.25, qi: 3, draw: 5, reservoir: 2, hpMul: 1.3, dmgMul: 1.15, layers: 4, maxHpGain: 8, foeHp: 1, bossHp: 1,
     lore: 'Qi learns to run like water. What is not spent today is not lost tomorrow.',
     power: 'Reservoir — up to 2 unspent Qi carries to your next turn.',
     tribulation: 'trib_meridian',
@@ -20,7 +21,7 @@ export const REALMS = [
   },
   {
     n: 3, id: 'jade', name: 'Jade Bone', zh: '玉骨', glyph: '骨',
-    potency: 1.55, qi: 3, draw: 5, reservoir: 2, hpMul: 1.75, dmgMul: 1.4, layers: 4, maxHpGain: 10,
+    potency: 1.55, qi: 3, draw: 5, reservoir: 2, hpMul: 1.75, dmgMul: 1.32, layers: 4, maxHpGain: 10, foeHp: 0.85, bossHp: 1,
     lore: 'Marrow becomes jade. Blows that once broke you now merely ring.',
     power: 'Tempered Body — keep half your Guard between turns. Refinement may branch.',
     tribulation: 'trib_jade',
@@ -28,7 +29,7 @@ export const REALMS = [
   },
   {
     n: 4, id: 'hearth', name: 'Golden Hearth', zh: '金炉', glyph: '炉',
-    potency: 1.9, qi: 4, draw: 5, reservoir: 2, hpMul: 2.9, dmgMul: 2.0, layers: 4, maxHpGain: 10,
+    potency: 1.9, qi: 4, draw: 5, reservoir: 2, hpMul: 2.9, dmgMul: 2.0, layers: 4, maxHpGain: 10, foeHp: 1.3, bossHp: 1,
     lore: 'The dantian is sealed into a furnace. Everything that enters can be smelted into something else.',
     power: 'Furnace — +1 Qi. Once per combat, Smelt a card in hand into Qi.',
     tribulation: 'trib_furnace',
@@ -36,7 +37,7 @@ export const REALMS = [
   },
   {
     n: 5, id: 'lantern', name: 'Lantern Soul', zh: '灯魂', glyph: '魂',
-    potency: 2.3, qi: 4, draw: 6, reservoir: 2, hpMul: 4.6, dmgMul: 2.9, layers: 4, maxHpGain: 12,
+    potency: 2.3, qi: 4, draw: 6, reservoir: 2, hpMul: 4.6, dmgMul: 2.9, layers: 4, maxHpGain: 12, foeHp: 1.45, bossHp: 1,
     lore: 'The soul is lit like a lamp. It casts a shadow that walks on its own.',
     power: 'Soul Lantern — a Lantern Wisp fights beside you. Draw 6 cards each turn.',
     tribulation: 'trib_lantern',
@@ -44,7 +45,7 @@ export const REALMS = [
   },
   {
     n: 6, id: 'seed', name: 'Dao Seed', zh: '道种', glyph: '种',
-    potency: 2.75, qi: 4, draw: 6, reservoir: 3, hpMul: 7.5, dmgMul: 4.2, layers: 4, maxHpGain: 12,
+    potency: 2.75, qi: 4, draw: 6, reservoir: 3, hpMul: 7.5, dmgMul: 4.2, layers: 4, maxHpGain: 12, foeHp: 1.6, bossHp: 1,
     lore: 'Understanding takes root. A cultivator no longer uses a Dao; they begin to grow one.',
     power: 'Dao Seed — playing techniques of your Seed path builds Insight; at 7, the Dao Blossoms.',
     tribulation: 'trib_seed',
@@ -52,7 +53,7 @@ export const REALMS = [
   },
   {
     n: 7, id: 'law', name: 'Law Bearer', zh: '执律', glyph: '律',
-    potency: 3.25, qi: 5, draw: 6, reservoir: 3, hpMul: 12, dmgMul: 6.2, layers: 4, maxHpGain: 14,
+    potency: 3.25, qi: 5, draw: 6, reservoir: 3, hpMul: 12, dmgMul: 6.2, layers: 4, maxHpGain: 14, foeHp: 1.7, bossHp: 1.15,
     lore: 'You stop obeying the world\'s rules and start carrying one of your own.',
     power: 'Law — +1 Qi. Choose a Law that rewrites the rules of every battle.',
     tribulation: 'trib_law',
@@ -60,7 +61,7 @@ export const REALMS = [
   },
   {
     n: 8, id: 'domain', name: 'Domain Lord', zh: '域主', glyph: '域',
-    potency: 3.8, qi: 5, draw: 6, reservoir: 3, hpMul: 18, dmgMul: 8.2, layers: 4, maxHpGain: 14,
+    potency: 3.8, qi: 5, draw: 6, reservoir: 3, hpMul: 18, dmgMul: 8.2, layers: 4, maxHpGain: 14, foeHp: 1.8, bossHp: 1.4,
     lore: 'Your Law spills outward. Within a certain distance, the world is yours to write.',
     power: 'Domain — choose a Domain that is always unfurled in battle.',
     tribulation: 'trib_domain',
@@ -68,7 +69,7 @@ export const REALMS = [
   },
   {
     n: 9, id: 'sever', name: 'Fate Severer', zh: '断命', glyph: '断',
-    potency: 4.5, qi: 6, draw: 6, reservoir: 4, hpMul: 26, dmgMul: 10.5, layers: 4, maxHpGain: 20,
+    potency: 4.5, qi: 6, draw: 6, reservoir: 4, hpMul: 26, dmgMul: 10.5, layers: 4, maxHpGain: 20, foeHp: 1.85, bossHp: 1.75,
     lore: 'You can see the threads the Ledger has tied to every living thing. You can cut them.',
     power: 'Sever Fate — +1 Qi. Once per combat, cancel a foe\'s intent and cut away its fate.',
     tribulation: 'trib_scribe',

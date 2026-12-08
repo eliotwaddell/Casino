@@ -200,8 +200,8 @@ export function startCombat(run, enemies, kind, extra = {}) {
   let hpMul = mods.hpMul;
   let dmgMul = mods.dmgMul;
   if (kind === 'elite') hpMul *= mods.eliteMul;
-  if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300); }
-  else hpMul *= 1 + run.gaze / 700;
+  if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300) * (REALMS[run.realm - 1].bossHp || 1); }
+  else hpMul *= (1 + run.gaze / 700) * (REALMS[run.realm - 1].foeHp || 1);
   const C = CONSTITUTIONS[run.constitution];
   const c = createCombat({
     deck: run.deck, hp: run.hp, maxHp: run.maxHp, realm: run.realm, relics: run.relics, law: run.law,
