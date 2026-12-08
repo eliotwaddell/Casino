@@ -7,6 +7,8 @@ import { PILLS } from '../data/pills.js';
 
 export const HAND_MAX = 10;
 export const SPIRIT_MAX = 5;
+/** The Ordinance permits no more than this many techniques in one turn (stops infinite loops). */
+export const TURN_PLAY_CAP = 50;
 
 // ---------- card helpers ----------
 export function cardDef(inst) { return CARDS[inst.id]; }
@@ -574,6 +576,7 @@ export function canPlay(c, inst) {
   if (!def) return { ok: false, why: 'unknown' };
   if (cardFlag(inst, 'unplayable')) return { ok: false, why: 'unplayable' };
   if ((def.realm || 1) > c.realm) return { ok: false, why: 'sealed' };
+  if (c.turnPlays.length >= TURN_PLAY_CAP) return { ok: false, why: 'limit' };
   const cost = cardCost(c, inst);
   if (cost === 'x') return { ok: true };
   if (cost > c.player.qi) {

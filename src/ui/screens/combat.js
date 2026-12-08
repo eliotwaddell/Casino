@@ -201,7 +201,7 @@ function onCardClick(i) {
   if (ui.ability === 'smelt') { ui.ability = null; }
   const chk = canPlay(c, inst);
   if (!chk.ok) {
-    const why = { qi: 'Not enough Qi.', sealed: `Sealed until a higher realm.`, unplayable: 'This cannot be played.', condition: 'Its condition is not met.', busy: '' }[chk.why] || '';
+    const why = { qi: 'Not enough Qi.', sealed: `Sealed until a higher realm.`, unplayable: 'This cannot be played.', condition: 'Its condition is not met.', limit: 'The Ordinance intervenes: no more techniques this turn.', busy: '' }[chk.why] || '';
     const el = $(`.hand .card[data-cuid="${inst.cuid}"]`);
     shake(el);
     if (why) toast(why, 1200);
