@@ -452,3 +452,20 @@ button.pill:hover { transform: scale(1.12) rotate(-6deg); }
 .pill.sm { width: 26px; height: 26px; } .pill.sm i { font-size: 13px; }
 .pill.big { width: 3.2rem; height: 3.2rem; } .pill.big i { font-size: 1.6rem; }
 .modal-title .pill { vertical-align: middle; }
+
+/* ---------- ensō brush rings around combatants ---------- */
+.medallion { border-color: transparent !important; }
+.medallion::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 200deg, transparent 0 6%, var(--ring, var(--ink)) 9% 78%, rgba(28,26,23,.35) 88%, transparent 94%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 7px), #000 calc(100% - 6px) calc(100% - 1px), transparent 100%);
+          mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 7px), #000 calc(100% - 6px) calc(100% - 1px), transparent 100%);
+  filter: url(#inkrough); opacity: .9; }
+.entity.player .medallion { --ring: var(--jade2); }
+.entity.elite .medallion { --ring: var(--gold); }
+.entity.boss .medallion { --ring: var(--crimson); }
+.entity.boss .medallion::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 40deg, transparent 0 10%, rgba(164,38,44,.55) 14% 60%, transparent 70%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 3px), #000 calc(100% - 2px) 100%, transparent 100%);
+          mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 3px), #000 calc(100% - 2px) 100%, transparent 100%);
+  filter: url(#inkrough); animation: spin 40s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
