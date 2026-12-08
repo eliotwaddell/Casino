@@ -1,8 +1,9 @@
-// Simplified Chinese overlay for events (src/data/events.js + events2.js).
+// Simplified Chinese overlay for events (src/data/events.js + events2.js + events3.js).
 // Shape: { [eventId]: { title, pages: { [pageKey]: { text, choices: [[text, hint], ...] } }, r: { English result: 中文 } } }
 // text/hint may be functions of the event api (mirroring the English ones). Results (`r`) are matched by tx():
 // {0}, {1}... capture interpolated values (names are localized automatically).
 import { EVENTS2_ZH } from './events2.zh.js';
+import { EVENTS3_ZH } from './events3.zh.js';
 const REALM_ZH = ['', '引火', '通脉', '玉骨', '金炉', '灯魂', '道种', '执律', '域主', '断命'];
 const PATH_ZH = { sword: '剑', blood: '血', time: '时', soul: '魂', fortune: '运', neutral: '气' };
 const L = ['继续赶路。', ''];
@@ -317,4 +318,5 @@ export const EVENTS_ZH = {
     r: { 'You find {0} stones in the glass, and a name that no one remembers.': '你在琉璃中找到{0}枚灵石，和一个无人记得的名字。' },
   },
   ...EVENTS2_ZH,
+  ...EVENTS3_ZH,
 };
