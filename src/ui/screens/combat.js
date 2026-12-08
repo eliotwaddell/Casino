@@ -10,6 +10,7 @@ import { renderCard } from '../cardview.js';
 import { floatText, shake, pulse, slash, banner, toast, confluenceFX, inkBurst, wait } from '../fx.js';
 import { sfx, setMood } from '../audio.js';
 import { codexSee } from '../../core/meta.js';
+import { icon, enemyArt, intentArt, spiritArt, uiArt, pillArt, PLAYER_ART } from '../art.js';
 
 const ui = { sel: null, target: null, ability: null, pill: null };
 
@@ -59,7 +60,7 @@ registerScreen('combat', (root) => {
 function tutorialHint() {
   const el = h('div.tutorial', null,
     h('p', null, h('b', null, 'Click a technique'), ' to use it. Each costs ', h('b.jade', null, 'Qi'), ' (the jade number on the card). Your Qi refills every turn.'),
-    h('p', null, 'Foes show their ', h('b', null, 'intent'), ' above their heads — 攻 is an attack. Use ', h('b', null, 'Guard'), ' to block it, or kill them first.'),
+    h('p', null, 'Foes show their ', h('b', null, 'intent'), ' above their heads — a sword means an attack, with its damage. Use ', h('b', null, 'Guard'), ' to block it, or kill them first.'),
     h('p', null, 'When you are out of Qi, press ', h('b', null, 'End Turn'), '. Hover anything for details.'),
     h('button.btn.sm', { onclick: () => { App.meta.seen.tutorial.combat = true; save(); el.remove(); } }, 'Understood'));
   return el;
@@ -71,7 +72,7 @@ function statusChips(e) {
   for (const [k, n] of Object.entries(e.st)) {
     const s = STATUSES[k];
     if (!s || !n) continue;
-    chips.push(h('span', { class: `st st-${s.kind} st-${k}`, 'data-tip': `status:${k}:${n}` }, h('i', null, s.zh), n >= 99 ? '' : String(n)));
+    chips.push(h('span', { class: `st st-${s.kind} st-${k}`, 'data-tip': `status:${k}:${n}` }, h('span.stn', null, s.short || s.name), h('i.zh', null, s.zh), n >= 99 ? '' : h('b', null, String(n))));
   }
   return h('div.statuses', null, chips);
 }
@@ -79,7 +80,7 @@ function statusChips(e) {
 function entityView(c, e, isPlayer) {
   const pct = Math.max(0, (e.hp / e.maxHp) * 100);
   const d = isPlayer ? null : ENEMIES[e.id];
-  const glyph = isPlayer ? playerGlyph() : d.glyph;
+  const art = isPlayer ? PLAYER_ART : enemyArt(e.id, d);
   const classes = ['entity', isPlayer ? 'player' : 'enemy'];
   if (!isPlayer && !e.alive) classes.push('dead');
   if (!isPlayer && d.boss) classes.push('boss');
@@ -89,8 +90,9 @@ function entityView(c, e, isPlayer) {
   const el = h('div', { class: classes.join(' '), 'data-uid': e.uid },
     !isPlayer && e.alive ? intentView(c, e) : null,
     h('div.medallion', { 'data-tip': isPlayer ? '' : 'txt:' + encodeURIComponent(`<b>${d.name}</b> <span class="zh">${d.zh}</span>${d.lore ? '<br><i>' + d.lore + '</i>' : ''}`) },
-      h('span.glyph', null, glyph),
-      e.guard > 0 ? h('span.guard-badge', { 'data-tip': 'kw:Guard' }, h('i', null, '守'), String(e.guard)) : null),
+      icon(art, 'portrait'),
+      h('span.glyph-seal.zh', null, isPlayer ? playerGlyph() : d.glyph),
+      e.guard > 0 ? h('span.guard-badge', { 'data-tip': 'kw:Guard' }, icon('bordered-shield'), String(e.guard)) : null),
     h('div.ename', null, isPlayer ? 'You' : d.name),
     h('div.hpbar', null, h('div.fill', { style: { width: pct + '%' } }), e.guard > 0 ? h('div.gfill', { style: { width: Math.min(100, (e.guard / e.maxHp) * 100) + '%' } }) : null, h('span.hptext', null, `${Math.max(0, e.hp)} / ${e.maxHp}`)),
     statusChips(e),
@@ -110,7 +112,6 @@ function playerGlyph() {
 function intentView(c, e) {
   const it = intentOf(c, e);
   const m = enemyMove(e);
-  const g = INTENT_GLYPH[it.kind] || '?';
   let num = '';
   if (it.dmg !== undefined) num = it.hits > 1 ? `${it.dmg}×${it.hits}` : String(it.dmg);
   const parts = [];
@@ -124,24 +125,24 @@ function intentView(c, e) {
   if (m && m.fn && !parts.length) parts.push('Something unusual.');
   if (it.kind === 'severed') parts.splice(0, parts.length, 'Its fate is severed: it will do nothing.');
   if (it.kind === 'stunned') parts.splice(0, parts.length, 'Dazed: it will skip this action.');
-  const subG = it.guard && it.dmg !== undefined ? '守' : it.debuff && it.dmg !== undefined ? '弱' : null;
-  const extra = subG && subG !== g ? h('i.sub', null, subG) : null;
+  const sub = it.guard && it.dmg !== undefined ? 'bordered-shield' : it.debuff && it.dmg !== undefined ? 'poison-bottle' : it.kind === 'attackBuff' ? 'upgrade' : null;
+  const extra = sub ? icon(sub, 'sub') : null;
   return h('div', { class: 'intent intent-' + it.kind, 'data-tip': 'txt:' + encodeURIComponent(`<b>${(m && m.name) || 'Intent'}</b><br>${parts.join(' ')}`) },
-    h('i', null, g), num ? h('b', null, num) : null, extra);
+    icon(intentArt(it.kind)), num ? h('b', null, num) : null, extra);
 }
 
 function spiritsView(c) {
   if (!c.player.spirits.length) return h('div.spirits.empty');
   return h('div.spirits', null, c.player.spirits.map((sp) => {
     const s = SPIRITS[sp.id];
-    return h('div.spirit', { 'data-uid': sp.uid, 'data-tip': `spirit:${sp.id}:${sp.power}` }, h('span.sg', null, s.glyph), h('span.sp', null, String(sp.power)));
+    return h('div.spirit', { 'data-uid': sp.uid, 'data-tip': `spirit:${sp.id}:${sp.power}` }, icon(spiritArt(sp.id), 'sg'), h('span.sp', null, String(sp.power)));
   }));
 }
 
 function timelineView(c) {
   if (!c.timeline.length) return h('div.timeline.empty');
   const sorted = c.timeline.slice().sort((a, b) => a.in - b.in);
-  return h('div.timeline', { 'data-tip': 'kw:Delay' }, h('span.tl-label', null, '时'), sorted.map((it) => h('div.tl-item', null, h('b', null, String(it.in)), it.label)));
+  return h('div.timeline', { 'data-tip': 'kw:Delay' }, h('span.tl-label', null, 'Delayed'), sorted.map((it) => h('div.tl-item', null, h('b', null, String(it.in)), it.label)));
 }
 
 function hudView(c) {
@@ -157,18 +158,18 @@ function hudView(c) {
   }));
   const abil = Object.entries(c.abilities).filter(([, n]) => n !== undefined).map(([id, n]) => {
     const A = ABILITIES[id];
-    return h('button', { class: 'ability' + (n > 0 ? '' : ' spent') + (ui.ability === id ? ' active' : ''), disabled: n <= 0, 'data-tip': 'txt:' + encodeURIComponent(`<b>${A.name} ${A.zh}</b><br>${A.desc}`), onclick: () => onAbility(id) }, h('i', null, A.zh), n > 1 ? `×${n}` : '');
+    return h('button', { class: 'ability' + (n > 0 ? '' : ' spent') + (ui.ability === id ? ' active' : ''), disabled: n <= 0, 'data-tip': 'txt:' + encodeURIComponent(`<b>${A.name} ${A.zh}</b><br>${A.desc}`), onclick: () => onAbility(id) }, icon(uiArt(id) || 'magic-swirl'), h('span.ab-name', null, A.name), n > 1 ? h('b.ab-n', null, `×${n}`) : '');
   });
   const showEdge = c.edge > 0 || run.paths.sword;
   return h('div.combat-hud', null,
     h('div.hud-left', null,
       h('div.qi-orb', { 'data-tip': 'kw:Qi' }, h('b', null, String(p.qi)), h('small', null, `/${p.qiMax}`)),
       h('div.piles', null,
-        h('button.pile', { onclick: () => showDeck(c.draw, 'Draw pile (random order)', run), 'data-tip': 'txt:' + encodeURIComponent('Draw pile') }, h('i', null, '抽'), String(c.draw.length)),
-        h('button.pile', { onclick: () => showDeck(c.discard, 'Discard pile', run), 'data-tip': 'txt:' + encodeURIComponent('Discard pile') }, h('i', null, '弃'), String(c.discard.length)),
-        c.exhaust.length ? h('button.pile', { onclick: () => showDeck(c.exhaust, 'Consumed', run), 'data-tip': 'kw:Consume' }, h('i', null, '耗'), String(c.exhaust.length)) : null),
-      showEdge ? h('div.edge-meter', { 'data-tip': 'kw:Edge' }, h('i', null, '锋'), String(c.edge)) : null,
-      c.daoSeed ? h('div.insight', { class: c.blossomed ? 'blossomed' : '', 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed (${PATHS[c.daoSeed].name}): play ${PATHS[c.daoSeed].name} techniques to gain Insight. At ${insightNeeded(c)}, your Dao Blossoms.`) }, h('i', null, '道'), c.blossomed ? '花' : `${c.insight}/${insightNeeded(c)}`) : null,
+        h('button.pile', { onclick: () => showDeck(c.draw, 'Draw pile (random order)', run), 'data-tip': 'txt:' + encodeURIComponent('Draw pile') }, icon(uiArt('draw')), String(c.draw.length)),
+        h('button.pile', { onclick: () => showDeck(c.discard, 'Discard pile', run), 'data-tip': 'txt:' + encodeURIComponent('Discard pile') }, icon(uiArt('discard')), String(c.discard.length)),
+        c.exhaust.length ? h('button.pile', { onclick: () => showDeck(c.exhaust, 'Consumed', run), 'data-tip': 'kw:Consume' }, icon(uiArt('exhaust')), String(c.exhaust.length)) : null),
+      showEdge ? h('div.edge-meter', { 'data-tip': 'kw:Edge' }, 'Edge ', h('b', null, String(c.edge))) : null,
+      c.daoSeed ? h('div.insight', { class: c.blossomed ? 'blossomed' : '', 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed (${PATHS[c.daoSeed].name}): play ${PATHS[c.daoSeed].name} techniques to gain Insight. At ${insightNeeded(c)}, your Dao Blossoms.`) }, 'Insight ', h('b', null, c.blossomed ? 'Blossomed' : `${c.insight}/${insightNeeded(c)}`)) : null,
       abil.length ? h('div.abilities', null, abil) : null,
       pillsView(c),
     ),
@@ -232,7 +233,7 @@ function pillsView(c) {
       class: `pill tier-${P.tier}` + (ui.pill === i ? ' active' : '') + (usable ? '' : ' passive'),
       'data-tip': 'pill:' + id,
       onclick: () => onPill(i),
-    }, h('i', null, P.glyph));
+    }, icon(pillArt(id)));
   }));
 }
 
@@ -349,7 +350,7 @@ function setBar(key, hp, guard) {
   if (guard !== undefined) {
     let gb = el.querySelector('.guard-badge');
     if (guard > 0) {
-      if (!gb) { gb = h('span.guard-badge', null, h('i', null, '守'), ''); el.querySelector('.medallion').appendChild(gb); }
+      if (!gb) { gb = h('span.guard-badge', null, icon('bordered-shield'), ''); el.querySelector('.medallion').appendChild(gb); }
       gb.lastChild.textContent = String(guard);
     } else if (gb) gb.remove();
   }
@@ -376,7 +377,7 @@ async function animate(log, enemyPhase) {
       }
       case 'guard': { const el = entEl(e.to); setBar(e.to, e.to === 'p' ? c.player.hp : (c.enemies.find((x) => x.uid === e.to) || {}).hp, e.guard); floatText(el, `+${e.n}`, 'guard'); if (e.to === 'p') sfx('guard'); await wait(40); break; }
       case 'heal': { const el = entEl(e.to); setBar(e.to, e.hp); floatText(el, `+${e.n}`, 'heal'); sfx('heal'); await wait(60); break; }
-      case 'status': { if (e.d) { const el = entEl(e.to); const s = STATUSES[e.key]; if (s && el) floatText(el, `${s.zh} ${e.d > 0 ? '+' : ''}${e.d}`, 'st ' + s.kind); await wait(30); } break; }
+      case 'status': { if (e.d) { const el = entEl(e.to); const s = STATUSES[e.key]; if (s && el) floatText(el, `${s.short || s.name} ${e.d > 0 ? '+' : ''}${e.d}`, 'st ' + s.kind); await wait(30); } break; }
       case 'eact': {
         const el = entEl(e.uid);
         if (lastEact) await wait(260);
@@ -386,7 +387,7 @@ async function animate(log, enemyPhase) {
         await wait(200);
         break;
       }
-      case 'stunned': { floatText(entEl(e.uid), '眩 Dazed', 'move'); await wait(200); break; }
+      case 'stunned': { floatText(entEl(e.uid), 'Dazed!', 'move'); await wait(200); break; }
       case 'death': { const el = entEl(e.uid); if (el) { el.classList.add('dying'); inkBurst(el, 'var(--crimson)'); } await wait(160); break; }
       case 'conf': {
         const cf = CONFLUENCES.find((x) => x.id === e.id);
@@ -397,17 +398,17 @@ async function animate(log, enemyPhase) {
         break;
       }
       case 'blossom': { sfx('breakthrough'); await banner('The Dao Blossoms', '道花开', 'blossom', 1200); break; }
-      case 'omen': { floatText($('.entity.player'), e.ok ? `吉 ${e.chance}%` : `凶 ${e.chance}%`, e.ok ? 'omen-good' : 'omen-bad'); sfx('omen'); await wait(140); break; }
+      case 'omen': { floatText($('.entity.player'), e.ok ? `Lucky! ${e.chance}%` : `Unlucky ${e.chance}%`, e.ok ? 'omen-good' : 'omen-bad'); sfx('omen'); await wait(140); break; }
       case 'turn': { if (e.turn > 1) { sfx('turn'); } break; }
       case 'qi': pulse($('.qi-orb')); break;
       case 'gaze': pulse($('.tb-stat.gaze')); break;
-      case 'summon': { floatText($('.entity.player'), `${SPIRITS[e.id].zh}`, 'summon'); await wait(60); break; }
-      case 'sacrifice': { floatText($('.entity.player'), `✝ ${SPIRITS[e.id].zh}`, 'st debuff'); break; }
-      case 'delayed': { floatText($('.timeline') || $('.entity.player'), `时 ${e.label}`, 'move'); await wait(160); break; }
-      case 'schedule': { floatText($('.entity.player'), `时 +${e.in}`, 'st buff'); break; }
-      case 'offer': { floatText($('.entity.player'), `血 ${e.n}`, 'dmg-p'); break; }
+      case 'summon': { floatText($('.entity.player'), `+ ${SPIRITS[e.id].name}`, 'summon'); await wait(60); break; }
+      case 'sacrifice': { floatText($('.entity.player'), `✝ ${SPIRITS[e.id].name}`, 'st debuff'); break; }
+      case 'delayed': { floatText($('.timeline') || $('.entity.player'), `⧗ ${e.label}`, 'move'); await wait(160); break; }
+      case 'schedule': { floatText($('.entity.player'), `⧗ in ${e.in}`, 'st buff'); break; }
+      case 'offer': { floatText($('.entity.player'), `Offer ${e.n}`, 'dmg-p'); break; }
       case 'text': toast(e.msg, 2200); break;
-      case 'pill': { const P = PILLS[e.id]; floatText($('.entity.player'), `${P.zh}`, e.revive ? 'omen-good' : 'summon'); if (e.revive) { sfx('breakthrough'); await banner('Nirvana', '涅槃', 'blossom', 1100); } await wait(120); break; }
+      case 'pill': { const P = PILLS[e.id]; floatText($('.entity.player'), P.name, e.revive ? 'omen-good' : 'summon'); if (e.revive) { sfx('breakthrough'); await banner('Nirvana', '涅槃', 'blossom', 1100); } await wait(120); break; }
       case 'sever': { const el = entEl(e.uid); if (el) { slash(el); inkBurst(el, 'var(--gold)'); } sfx('bighit'); await wait(250); break; }
       default: break;
     }

@@ -8,6 +8,7 @@ import { setSound, setMusic, sfx } from './audio.js';
 import { fxState } from './fx.js';
 import { setLang, t } from '../i18n.js';
 import { usePillOnMap, discardPill } from '../core/run.js';
+import { icon, relicArt, pillArt, uiArt, pathArt } from './art.js';
 
 export const App = {
   meta: null,
@@ -40,6 +41,7 @@ export function applySettings() {
   fxState.reduce = !!s.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.body.classList.toggle('reduce-motion', fxState.reduce);
   setLang(s.lang || 'en');
+  document.body.classList.toggle('show-hanzi', !!s.hanzi || s.lang === 'zh');
   if (s.quickCast === undefined) s.quickCast = matchMedia('(pointer: fine)').matches;
 }
 
@@ -77,18 +79,18 @@ function topBar(run) {
   const maxHp = c ? c.player.maxHp : run.maxHp;
   return h('header.topbar', null,
     h('div.tb-realm', { 'data-tip': 'txt:' + encodeURIComponent(`<b>${R.name} ${R.zh}</b><br>${R.lore}<br><i>${R.power}</i><br>Cultivation ×${R.potency}`) },
-      h('span.seal', null, R.glyph), h('span.tb-rn', null, h('b', null, R.name), h('small', null, `Realm ${R.n} · ×${R.potency}`))),
-    h('div.tb-stat.hp', { 'data-tip': 'txt:' + encodeURIComponent('Your life. If it reaches 0, this life ends — and the Page remembers.') }, h('i', null, '命'), `${hp}/${maxHp}`),
+      h('span.seal', null, h('span.zh-seal', null, R.glyph), h('span.num-seal', null, String(R.n))), h('span.tb-rn', null, h('b', null, R.name), h('small', null, `Realm ${R.n} · ×${R.potency}`))),
+    h('div.tb-stat.hp', { 'data-tip': 'txt:' + encodeURIComponent('Your life. If it reaches 0, this life ends — and the Page remembers.') }, icon(uiArt('hp')), `${hp}/${maxHp}`),
     h('div.tb-stat.stones', { 'data-tip': 'txt:' + encodeURIComponent('Spirit stones — the currency of cultivators.') }, h('i', null, '◈'), String(run.stones + (c ? c.stonesGain : 0))),
-    h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, h('i.eye', null, '目'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
-    run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(`Renown ${run.renown} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy ${run.infamy} — black markets open to you at 2+, righteous avengers hunt you at 3+.`) }, h('span.ren', null, '义' + run.renown), h('span.inf', null, '魔' + run.infamy)) : null,
-    h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, RELICS[id] ? RELICS[id].glyph : '?'))),
-    !c && run.pills && run.pills.length ? h('div.tb-pills', null, run.pills.map((id, i) => h('button', { class: `pill sm tier-${PILLS[id].tier}`, 'data-tip': 'pill:' + id, onclick: () => pillMenu(i) }, h('i', null, PILLS[id].glyph)))) : null,
-    run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, '律') : null,
-    run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, '域') : null,
-    run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed: ${PATHS[run.daoSeed].name}. Play ${PATHS[run.daoSeed].name} techniques to build Insight; it Blossoms in battle.`) }, PATHS[run.daoSeed].zh) : null,
+    h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, icon(uiArt('gaze'), 'eye'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
+    run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(`Renown ${run.renown} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy ${run.infamy} — black markets open to you at 2+, righteous avengers hunt you at 3+.`) }, h('span.ren', null, icon('bell-shield'), String(run.renown)), h('span.inf', null, icon('devil-mask'), String(run.infamy))) : null,
+    h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, icon(relicArt(id, RELICS[id]))))),
+    !c && run.pills && run.pills.length ? h('div.tb-pills', null, run.pills.map((id, i) => h('button', { class: `pill sm tier-${PILLS[id].tier}`, 'data-tip': 'pill:' + id, onclick: () => pillMenu(i) }, icon(pillArt(id))))) : null,
+    run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, icon(uiArt('law'))) : null,
+    run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, icon(uiArt('domain'))) : null,
+    run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(`Dao Seed: ${PATHS[run.daoSeed].name}. Play ${PATHS[run.daoSeed].name} techniques to build Insight; it Blossoms in battle.`) }, icon(uiArt('seed'))) : null,
     h('div.tb-spacer'),
-    h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: 'Deck (D)' }, h('span', null, '卷'), String(run.deck.length)),
+    h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: 'Deck (D)' }, icon(uiArt('deck')), String(run.deck.length)),
     h('button.tb-btn', { onclick: () => showMenu(), title: 'Menu (Esc)' }, '☰'),
   );
 }
@@ -105,6 +107,13 @@ export function modal(content, opts = {}) {
   App.overlay = m;
   return m;
 }
+/** In-page yes/no dialog (the hosted page cannot use window.confirm). */
+export function confirmDialog(text, yesLabel, onYes) {
+  modal(h('div', null, h('p', null, text), h('div.row', null,
+    h('button.btn.ghost', { onclick: () => closeModal() }, t('Back')),
+    h('button.btn.danger', { onclick: () => { closeModal(); onYes(); } }, yesLabel))), { title: 'Are you sure?' });
+}
+
 export function closeModal() { if (App.overlay) { App.overlay.remove(); App.overlay = null; } hideTip(); }
 
 export function showDeck(cards, title, run, opts = {}) {
@@ -125,16 +134,16 @@ function showMenu() {
     h('button.btn', { onclick: () => { closeModal(); showChronicle(run); } }, 'This life so far'),
     h('button.btn', { onclick: () => { closeModal(); save(); App.view = 'title'; render(); } }, 'Save & return to title'),
     h('button.btn.danger', { onclick: () => {
-      if (!confirm('Abandon this life? It will end as a death and be written on the Page.')) return;
-      closeModal();
-      import('../core/run.js').then((R) => { R.abandonRun(App.run); App.view = 'run'; render(); });
+      confirmDialog('Abandon this life? It will end as a death and be written on the Page.', 'Abandon this life', () => {
+        import('../core/run.js').then((R) => { R.abandonRun(App.run); App.view = 'run'; render(); });
+      });
     } }, 'Abandon this life'),
     h('p.dim.small', null, `Seed ${run.seed}${run.daily ? ' · Daily ' + run.daily : ''} · Life ${run.lifeNo}${run.scrutiny ? ' · Scrutiny ' + run.scrutiny : ''}`),
   ), { title: 'Pause' });
 }
 
 export function showChronicle(run) {
-  modal(h('div.chronicle', null, run.chronicle.slice().reverse().map((e) => h('p', null, h('span.seal.sm', null, REALMS[e.realm - 1].glyph), ' ', e.text))), { title: 'Chronicle of this life' });
+  modal(h('div.chronicle', null, run.chronicle.slice().reverse().map((e) => h('p', null, h('span.seal.sm', null, String(e.realm)), ' ', e.text))), { title: 'Chronicle of this life' });
 }
 
 // ------------------------------------------------------------ tooltips
@@ -146,7 +155,7 @@ function pillMenu(i) {
   const P = PILLS[id];
   if (!P) return;
   const box = h('div', null,
-    h('div.modal-title', null, h('span', { class: `pill tier-${P.tier}` }, h('i', null, P.glyph)), ' ', P.name, ' ', h('span.zh', null, P.zh)),
+    h('div.modal-title', null, h('span', { class: `pill tier-${P.tier}` }, icon(pillArt(id))), ' ', P.name, ' ', h('span.zh', null, P.zh)),
     h('p', null, P.text),
     h('div.row', null,
       P.mapUse ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('heal'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, P.passive ? 'Works on its own.' : 'Use it in battle.'),

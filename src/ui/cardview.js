@@ -1,4 +1,5 @@
 // Card rendering and rich text (value previews + keyword tooltips).
+import { icon, pathArt } from './art.js';
 import { CARDS, PATHS, REALMS, CONFLUENCES } from '../data/index.js';
 import { cardVals, cardCost, cardName, cardFlag, cardTags, previewAttack, previewGuard, matchPattern, canPlay } from '../core/combat.js';
 import { h } from './dom.js';
@@ -79,13 +80,13 @@ export function renderCard(inst, o = {}) {
   const cfs = confluencesFor(inst, o.discovered);
   const el = h('div', { class: classes.join(' '), 'data-cuid': inst.cuid ?? inst.uid ?? '', style: { '--path': P.color } },
     costStr !== '' ? h('div.card-cost', { class: costCls }, costStr) : null,
-    h('div.card-seal', { title: P.name }, P.zh),
+    h('div.card-seal', { title: P.name }, icon(pathArt(d.path))),
     h('div.card-name', null, h('span.en', null, cardName(inst)), h('span.zh', null, d.zh || '')),
-    h('div.card-art', { 'aria-hidden': 'true' }, (d.zh || '·')[0]),
+    h('div.card-art', { 'aria-hidden': 'true' }, icon(pathArt(d.path))),
     h('div.card-type', null, `${TYPE_LABEL[d.type] || d.type}`, h('span.tzh', null, TYPE_ZH[d.type] || '')),
     h('div.card-text', null, h('span', { html: cardTextHTML(inst, { c, target: o.target, potency: o.run ? REALMS[o.run.realm - 1].potency : 1 }) })),
     sealed ? h('div.card-realm', null, `Sealed until ${REALMS[(d.realm || 1) - 1].name}`) : (d.realm && d.realm > 1 && o.showRealm !== false ? h('div.card-realm.dim', null, REALMS[d.realm - 1].zh) : null),
-    cfs.length ? h('div.card-conf', { 'data-tip': 'conf:' + cfs.map((x) => x.id).join(',') }, '汇') : null,
+    cfs.length ? h('div.card-conf', { 'data-tip': 'conf:' + cfs.map((x) => x.id).join(',') }, icon('magic-swirl')) : null,
     inst.echoCopy ? h('div.card-echo', null, 'echo') : null,
   );
   if (flags.length) el.dataset.flags = flags.join(' ');

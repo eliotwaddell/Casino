@@ -9,6 +9,7 @@ import { sfx, setMood } from '../audio.js';
 import { concludeLife } from '../../core/meta.js';
 import { clearRun } from '../../core/save.js';
 import { t } from '../../i18n.js';
+import { icon, nodeArt, relicArt, pillArt, eventArt } from '../art.js';
 
 const act = (fn) => (...a) => { const r = fn(...a); save(); render(); return r; };
 
@@ -57,7 +58,7 @@ registerScreen('map', (root) => {
     class: 'node trib' + (tribAvail ? ' avail' : ''), disabled: !tribAvail,
     'data-tip': 'txt:' + encodeURIComponent(`<b>${T.title || 'Tribulation'}: ${T.name}</b><br>${T.lore || ''}<br><i>Survive it to break through to ${run.realm < 9 ? REALMS[run.realm].name : 'the summit'}.</i>`),
     onclick: act(() => R.chooseNode(run, 'trib', 0)),
-  }, h('span.ng', null, '劫'), h('span.nl', null, 'Tribulation'))));
+  }, icon(nodeArt('trib'), 'ng'), h('span.nl', null, 'Tribulation'))));
   for (let li = layers.length - 1; li >= 0; li--) {
     const row = h('div.map-layer', { 'data-li': li }, layers[li].map((node) => {
       const [g, label, desc] = NODE[node.type] || ['?', node.type, ''];
@@ -68,7 +69,7 @@ registerScreen('map', (root) => {
         disabled: !av, 'data-li': li, 'data-i': node.i,
         'data-tip': 'txt:' + encodeURIComponent(`<b>${label}</b><br>${desc}`),
         onclick: () => { sfx('click'); act(() => R.chooseNode(run, li, node.i))(); },
-      }, h('span.ng', null, g), h('span.nl', null, label));
+      }, icon(nodeArt(node.type), 'ng'), h('span.nl', null, label));
     }));
     mapEl.appendChild(row);
   }
@@ -124,11 +125,11 @@ registerScreen('reward', (root) => {
     rw.stones ? h('p.gain', null, h('i', null, '◈'), ` +${rw.stones} spirit stones`) : null,
     rw.purged ? h('p.gain', null, 'Your Afflictions are purged.') : null,
     rw.relic ? h('div.relic-offer', { class: rw.relicTaken ? 'taken' : '' },
-      h('span.relic-big', null, RELICS[rw.relic].glyph),
+      h('span.relic-big', null, icon(relicArt(rw.relic, RELICS[rw.relic]))),
       h('div', null, h('b', null, RELICS[rw.relic].name), ' ', h('span.zh', null, RELICS[rw.relic].zh), h('p', null, RELICS[rw.relic].text)),
       rw.relicTaken ? h('span.dim', null, 'Taken') : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('heal'); }) }, t('Take'))) : null,
     rw.pill ? h('div.relic-offer', { class: rw.pillTaken ? 'taken' : '' },
-      h('span', { class: `pill big tier-${PILLS[rw.pill].tier}` }, h('i', null, PILLS[rw.pill].glyph)),
+      h('span', { class: `pill big tier-${PILLS[rw.pill].tier}` }, icon(pillArt(rw.pill))),
       h('div', null, h('b', null, PILLS[rw.pill].name), ' ', h('span.zh', null, PILLS[rw.pill].zh), h('p', null, PILLS[rw.pill].text)),
       rw.pillTaken ? h('span.dim', null, 'Taken') : R.pillRoom(run) ? h('button.btn', { onclick: act(() => { R.takeRewardPill(run); sfx('heal'); }) }, t('Take')) : h('span.dim.small', null, 'Pill slots full')) : null,
     rw.cards.length ? h('h3', null, rw.cardTaken ? 'Technique learned' : t('Choose a technique')) : null,
@@ -148,10 +149,10 @@ registerScreen('event', (root) => {
   const done = run.event.done;
   const text = R.eventText(run);
   root.appendChild(h('div.panel.event', null,
-    h('div.event-art', null, h('span', null, ev.glyph || '缘')),
+    h('div.event-art', null, icon(eventArt(ev.id, ev), 'event-pic'), h('span.event-glyph.zh', null, ev.glyph || '缘')),
     h('div.event-body', null,
       h('h2', null, ev.title, ' ', h('span.zh', null, ev.zh || '')),
-      ev.secret ? h('p.tag', null, 'Secret Realm 秘境') : null,
+      ev.secret ? h('p.tag', null, 'Secret Realm') : null,
       h('p.event-text', null, text),
       run.event.result ? h('p.event-result', null, run.event.result) : null,
       done
@@ -179,11 +180,11 @@ registerScreen('market', (root) => {
       it.sold ? h('span.dim', null, 'Sold') : price(it.price)))),
     h('div.shop-row', null,
       m.relics.map((it, i) => h('button', { class: 'shop-relic' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'relic:' + it.id, onclick: act(() => { if (!R.buy(run, 'relic', i)) toast('Not enough spirit stones.'); }) },
-        h('span.relic-big', null, RELICS[it.id].glyph), h('span', null, RELICS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
+        h('span.relic-big', null, icon(relicArt(it.id, RELICS[it.id]))), h('span', null, RELICS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
       h('button', { class: 'shop-relic service' + (m.removed ? ' sold' : ''), disabled: m.removed, onclick: act(() => { if (!R.buy(run, 'remove')) toast('Not enough spirit stones.'); }) },
-        h('span.relic-big', null, '忘'), h('span', null, 'Forget a technique'), m.removed ? h('span.dim', null, 'Done') : price(m.removePrice)),
+        h('span.relic-big', null, icon('burning-book')), h('span', null, 'Forget a technique'), m.removed ? h('span.dim', null, 'Done') : price(m.removePrice)),
       (m.pills || []).map((it, i) => h('button', { class: 'shop-relic shop-pill' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'pill:' + it.id, onclick: act(() => { if (!R.pillRoom(run)) toast('Your pill slots are full.'); else if (!R.buy(run, 'pill', i)) toast('Not enough spirit stones.'); else sfx('heal'); }) },
-        h('span', { class: `pill big tier-${PILLS[it.id].tier}` }, h('i', null, PILLS[it.id].glyph)), h('span', null, PILLS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
+        h('span', { class: `pill big tier-${PILLS[it.id].tier}` }, icon(pillArt(it.id))), h('span', null, PILLS[it.id].name), it.sold ? h('span.dim', null, 'Sold') : price(it.price))),
       m.forbidden ? h('div', { class: 'shop-item forbidden' + (m.forbidden.sold ? ' sold' : '') },
         renderCard({ id: m.forbidden.id }, { run, onClick: m.forbidden.sold ? null : act(() => { if (!R.buy(run, 'forbidden')) toast('Not enough spirit stones.'); }) }),
         h('span.warn.small', null, 'Forbidden: +4 Gaze, +1 Infamy'), m.forbidden.sold ? h('span.dim', null, 'Sold') : price(m.forbidden.price)) : null),
@@ -196,12 +197,12 @@ registerScreen('rest', (root) => {
   const rs = run.rest;
   const heal = Math.round(run.maxHp * 0.3);
   root.appendChild(h('div.panel.center.rest', null,
-    h('div.rest-art', null, '关'),
+    h('div.rest-art', null, icon('meditation')),
     h('h2', null, 'Closed-Door Seclusion ', h('span.zh', null, '闭关')),
     rs.done ? h('p.event-result', null, rs.result || 'You emerge.') : h('div.choices.wide', null,
-      h('button.choice', { onclick: act(() => R.restAction(run, 'heal')) }, h('span.ct', null, 'Recuperate 调息'), h('span.ch', null, `Heal ${heal} HP`)),
-      h('button.choice', { disabled: !R.promptCandidates(run, 'refine').length, onclick: act(() => R.restAction(run, 'refine')) }, h('span.ct', null, 'Refine 精炼'), h('span.ch', null, run.realm >= 3 ? 'Refine a technique (some may branch two ways)' : 'Refine a technique')),
-      h('button.choice', { onclick: act(() => R.restAction(run, 'contemplate')) }, h('span.ct', null, 'Contemplate 参悟'), h('span.ch', null, `Choose a technique of your ${PATHS[R.mainPath(run) || 'neutral'].name} path`))),
+      h('button.choice', { onclick: act(() => R.restAction(run, 'heal')) }, h('span.ct', null, 'Recuperate ', h('span.zh', null, '调息')), h('span.ch', null, `Heal ${heal} HP`)),
+      h('button.choice', { disabled: !R.promptCandidates(run, 'refine').length, onclick: act(() => R.restAction(run, 'refine')) }, h('span.ct', null, 'Refine ', h('span.zh', null, '精炼')), h('span.ch', null, run.realm >= 3 ? 'Refine a technique (some may branch two ways)' : 'Refine a technique')),
+      h('button.choice', { onclick: act(() => R.restAction(run, 'contemplate')) }, h('span.ct', null, 'Contemplate ', h('span.zh', null, '参悟')), h('span.ch', null, `Choose a technique of your ${PATHS[R.mainPath(run) || 'neutral'].name} path`))),
     rs.done ? h('button.btn', { onclick: act(() => R.leaveRest(run)) }, 'Emerge') : null));
 });
 

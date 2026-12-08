@@ -469,3 +469,56 @@ button.pill:hover { transform: scale(1.12) rotate(-6deg); }
           mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 3px), #000 calc(100% - 2px) 100%, transparent 100%);
   filter: url(#inkrough); animation: spin 40s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- ink silhouettes (game-icons.net, CC BY 3.0) ---------- */
+.ic { display: inline-flex; align-items: center; justify-content: center; line-height: 1; flex: none; }
+.ic svg { width: 1em; height: 1em; display: block; }
+/* Chinese names are an optional accent: hidden unless the player turns them on (Settings) or plays in Chinese. */
+body:not(.show-hanzi) .zh, body:not(.show-hanzi) .tzh, body:not(.show-hanzi) .glyph-seal, body:not(.show-hanzi) .event-glyph, body:not(.show-hanzi) .zh-seal { display: none; }
+body.show-hanzi .num-seal { display: none; }
+.game-title .zh, .banner .zh { display: block !important; }
+/* combatants */
+.medallion .portrait { font-size: 60px; color: var(--ink); filter: drop-shadow(0 2px 0 rgba(255,255,255,.6)); }
+.entity.player .medallion .portrait { color: var(--jade2); }
+.entity.elite .medallion .portrait { font-size: 68px; color: #4a3510; }
+.entity.boss .medallion .portrait { font-size: 88px; color: var(--crimson2); }
+.medallion .glyph-seal { position: absolute; top: -4px; left: -8px; background: var(--crimson); color: #fbeed5; font-family: var(--brush); font-size: 13px; width: 22px; height: 22px; border-radius: 3px; display: flex; align-items: center; justify-content: center; }
+.guard-badge .ic { font-size: .85em; margin-right: 2px; }
+.intent .ic { font-size: 1.15rem; } .intent .ic.sub { font-size: .9rem; color: var(--azure); }
+.st { padding: 1px 6px; gap: 3px; }
+.st .stn { font-size: .68rem; letter-spacing: .02em; }
+.st b { font-size: .75rem; }
+.spirit .sg { font-size: 22px; color: #3a4a6e; }
+.pile .ic { font-size: 1rem; margin-right: 3px; color: var(--ink3); }
+.edge-meter b, .insight b { margin-left: 2px; }
+.ability { width: auto; height: auto; min-width: 54px; border-radius: 10px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--serif); font-size: .7rem; }
+.ability .ic { font-size: 1.3rem; } .ability .ab-n { font-size: .7rem; }
+.pill .ic { font-size: 19px; } .pill.sm .ic { font-size: 15px; } .pill.big .ic { font-size: 1.8rem; }
+/* map */
+.node .ng { font-size: 30px; } .node.trib .ng { font-size: 46px; color: #fbeed5; }
+.n-battle .ng { color: var(--ink2); }
+/* top bar */
+.tb-stat .ic { font-size: 1.05rem; color: var(--gold2); } .tb-stat.hp .ic { color: #e07a7a; }
+.tb-stat.gaze .ic { color: #e9d9b0; }
+.align .ren, .align .inf { display: inline-flex; align-items: center; gap: 2px; }
+.relic-chip .ic { font-size: 1rem; }
+.tb-btn .ic { font-size: 1rem; color: var(--gold2); }
+.seal .num-seal { font-family: var(--serif); font-weight: 700; }
+/* cards */
+.card-seal .ic { font-size: 1em; color: #fbf1d8; }
+.card-art { font-size: 1em; top: 30%; }
+.card-art .ic { font-size: 4.2em; opacity: .9; }
+.card.type-curse .card-art { color: #d8cbb0; }
+.card-conf .ic { font-size: 1.1em; }
+/* panels */
+.relic-big .ic { font-size: 1.9rem; }
+.event-art { color: var(--ink); }
+.event-art .event-pic { font-size: 120px; position: relative; z-index: 1; opacity: .88; }
+.event-art .event-glyph { position: absolute; top: 8px; right: 10px; font-size: 28px; color: var(--crimson); z-index: 1; }
+.rest-art .ic { font-size: 120px; }
+.og .ic { font-size: 1.7rem; }
+@media (max-width: 820px) {
+  .medallion .portrait { font-size: 42px; } .entity.elite .medallion .portrait { font-size: 48px; } .entity.boss .medallion .portrait { font-size: 62px; }
+  .event-art .event-pic { font-size: 70px; }
+  .ability .ab-name { display: none; }
+}
