@@ -50,3 +50,11 @@ for (const [id, cap] of Object.entries(SUMMON_CAPS)) {
     assert.ok(minions(c, cap.minion).length >= cap.total - perCast(id, cap) + 1, 'reaches its cap');
   });
 }
+
+test('anti-stall: foe Guard gains fade after turn 20 and vanish by turn 30', () => {
+  const c = mkCombat({ enemies: ['bandit'] });
+  const api = makeApi(c); const e = c.enemies[0];
+  c.turn = 25; assert.equal(api.guard(10, e, { raw: true }), 5);
+  c.turn = 30; assert.equal(api.guard(10, e, { raw: true }), 0);
+  c.turn = 3; assert.equal(api.guard(10, e, { raw: true }), 10);
+});

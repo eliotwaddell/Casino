@@ -43,15 +43,15 @@ Fortune 运 (Omens/luck; manipulated odds) · Neutral 气.
 - Saves: localStorage `unwritten.meta.v1`, `unwritten.run.v1` (versioned, migrate in save.js).
 
 ## Status
-Playable end to end in the browser (serve repo root statically, open index.html). 5 paths (Sword, Blood, Time, Soul,
-Fortune), 9 realms + tribulations, Laws/Domains/Dao Seed, ~24 Confluences, ~71 events, ~47 relics, 16 pills, ~80 foes,
-meta (Ink, Recollections, unlocks, Scrutiny 0–9, Codex, Chronicle, achievements, titles, daily trial), both endings.
-Full Simplified Chinese (Settings → language). 471 tests green. UI verified in Chromium at 1366×800 and 390×844.
+Playable end to end in the browser and live at https://eliotwaddell.github.io/casino/ (GitHub Pages, auto-deploys
+from `main`). 5 paths × 30 cards (+26 neutral), 9 realms + tribulations, Laws/Domains/Dao Seed, ~30 Confluences,
+~72 events, ~51 relics, 16 pills, ~90 foes, meta (Ink, Recollections, Scrutiny 0–9, Codex, Chronicle, achievements,
+titles, daily trial), both endings. Full Simplified Chinese. Procedural music + SFX (off by default). 577 tests green.
+Bot sim: deaths spread across R1–R9, ~3–4% sovereigns, origins within ~±0.5 realm.
 Dev: `?dev=1` shows the dev panel. Engine bot is importable in-page from `/tools/bot.js` for fast-forward testing.
-Repo: github.com/eliotwaddell/casino (`main`). Playable build: hosted artifact (republish with publish_files).
 
-Next: watch bot win-rate after late-realm content (sovereigns rose 6→14/400); cap summons for anvil sage, soul binder,
-cartographer, loom; realm-3 wall; audio polish; translate dev panel.
+Next: real-device feedback (iOS Safari can't be emulated here — no WebKit); listen to the audio mix; R5–R6 may now feel
+like the wall; translate dev panel.
 
 ## Log
 - Phase 1: identity, engine skeleton, seeded RNG, combat, run/map, meta. Bot + sim + curve tools.
@@ -87,3 +87,8 @@ cartographer, loom; realm-3 wall; audio polish; translate dev panel.
   (fails on unknown names). Hanzi hidden in English unless Settings → show Chinese. zh overlay: src/locales/*.zh.js
   via `ct/tn/tx` in src/i18n.js; tests/i18n.test.js fails for any content lacking a zh entry. In-page confirmDialog
   (hosted artifact blocks alert/confirm/prompt). Phone hand overlaps to fit.
+- Phase 5 (depth/feel/balance/mobile): +56 cards & 5 Confluences (archetypes per path); procedural audio (audio.js) and
+  game feel (fx.js: hit shake, ink splash, card flight, breakthrough wash; Reduce motion); balance via per-realm
+  foeHp/eliteHp/bossHp/dmgMul + SUMMON_CAPS; anti-stall (foe Guard fades after turn 20). Mobile: combat pinned to the
+  real visible height (`--app-h` from innerHeight), SVG filters off on touch, hover only on hover devices, paper grain
+  is a pre-rendered tile (img/paper.png), long-press tooltips don't tap.

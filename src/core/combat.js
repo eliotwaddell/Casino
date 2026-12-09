@@ -353,6 +353,8 @@ export function makeApi(c) {
       let g = n;
       if (e.isPlayer && !opts.raw) g = n * c.potency;
       if (!e.isPlayer && !opts.raw) g = n * e.dmgMul;
+      // Anti-stall: past turn 20 a foe's Guard gains fade away (gone by turn 30), so no fight can last forever.
+      if (!e.isPlayer && c.turn > 20) g *= Math.max(0, 1 - (c.turn - 20) / 10);
       for (const s of hookSources(c)) if (s.def.modGuard && e.isPlayer) g = s.def.modGuard(a, s, g);
       if (e.st.frail) g *= 0.75;
       g = Math.floor(g);
