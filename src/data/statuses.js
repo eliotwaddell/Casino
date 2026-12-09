@@ -1,9 +1,26 @@
 // Statuses live on entities as st[key] = stacks. Hooks receive (api, s, payload) with s = {owner, n, id, def}.
 // kind: buff | debuff | power. decay: lose 1 stack at end of owner's turn. scales: applied amount scales with potency.
 
+import { SPIRITS } from './paths.js';
+
 // card id -> type, bound by index.js (statuses cannot import the card registry without a cycle)
 let CARD_TYPES = {};
-export function bindStatusCards(cards) { CARD_TYPES = Object.fromEntries(Object.entries(cards).map(([id, d]) => [id, d.type])); }
+let CARD_DEFS = {};
+export function bindStatusCards(cards) { CARD_DEFS = cards; CARD_TYPES = Object.fromEntries(Object.entries(cards).map(([id, d]) => [id, d.type])); }
+// a card instance's printed flag/cost, honouring its upgrade branch (mirrors cardFlag in combat.js without importing it)
+function instFlag(inst, key) {
+  const d = CARD_DEFS[inst.id];
+  if (!d) return undefined;
+  const u = inst.up && d.upgrades ? d.upgrades[inst.up] : null;
+  return u && key in u ? u[key] : d[key];
+}
+function instCost(inst) {
+  if (inst.free) return 0;
+  const c = instFlag(inst, 'cost');
+  if (c === 'x') return 2;
+  return Math.max(0, (c === undefined ? 1 : c) + (inst.costMod || 0));
+}
+const playerPhase = (api) => api.c.phase === 'player';
 
 // ---- helpers for the Realm 4–9 foe mechanics below ----
 function lampShield(api, s, src, tgt) {
@@ -138,6 +155,134 @@ export const STATUSES = {
       delete api.p.st.luckDebt;
       if (pay) api.apply(api.p, 'luck', -pay);
       if (short) { api.say('Heaven collects its debt.'); api.loseHp(api.p, 3 * short); }
+    },
+  },
+  // --- Phase 5 path powers ---
+  honed: {
+    name: 'Honed', zh: '砺锋', kind: 'buff',
+    desc: (n) => `Your next Attack hit deals +${n} damage (multiplied by cultivation), then Honed is spent.`,
+    addAttack(api, s, { src, opts }) { return s.owner.isPlayer && src === s.owner ? s.n * (opts && opts.raw ? 1 : api.potency) : 0; },
+    onAttackHit(api, s, { src }) { if (s.owner.isPlayer && src === s.owner) delete s.owner.st.honed; },
+  },
+  lonePeak: {
+    name: 'Lone Peak', zh: '孤峰', kind: 'power', desc: (n) => `The first Attack you play each turn deals +${n}% damage.`,
+    mulAttack(api, s, { src }) {
+      if (!s.owner.isPlayer || src !== s.owner || !playerPhase(api)) return 1;
+      return api.c.turnPlays.some((r) => r.tags.includes('attack')) ? 1 : 1 + s.n / 100;
+    },
+  },
+  swordNet: {
+    name: 'Sword Net', zh: '剑网', kind: 'power', desc: (n) => `Your 3rd Attack each turn, and every 3rd after, deals ${n} damage to ALL foes.`,
+    onCardPlayed(api, s, { def }) {
+      if (!s.owner.isPlayer || def.type !== 'attack') return;
+      const k = api.c.turnPlays.filter((r) => r.tags.includes('attack')).length;
+      if (k > 0 && k % 3 === 0) api.damageAll(s.n);
+    },
+  },
+  orbitSwords: {
+    name: 'Orbiting Swords', zh: '飞剑', kind: 'power', desc: (n) => `At the end of your turn, deal damage equal to half your Sword Intent${n > 1 ? ` (×${n})` : ''} to a random foe.`,
+    onTurnEnd(api, s) {
+      if (!s.owner.isPlayer) return;
+      const half = Math.floor(api.st(s.owner, 'intent') / 2);
+      if (half > 0) api.damage(null, half * s.n);
+    },
+  },
+  openWounds: {
+    name: 'Open Wounds', zh: '不愈', kind: 'power', desc: (n) => `Whenever you apply Bleed to a foe, apply ${n} more (multiplied by cultivation).`,
+    modApply(api, s, { e, key, n, src }) {
+      if (!s.owner.isPlayer || key !== 'bleed' || !e || e.isPlayer || !(n > 0) || !src || !src.isPlayer) return n;
+      return n + Math.round(s.n * api.potency);
+    },
+  },
+  lastEmber: {
+    name: 'Last Ember', zh: '残烬', kind: 'power', desc: (n) => `While at or below half HP, your Attacks deal +${n}% damage.`,
+    mulAttack(api, s, { src }) { return s.owner.isPlayer && src === s.owner && api.crimson() ? 1 + s.n / 100 : 1; },
+  },
+  redRain: {
+    name: 'Red Rain', zh: '血雨', kind: 'power', desc: (n) => `Whenever you make an Offering, apply that much Bleed${n > 1 ? ` (×${n})` : ''} to a random foe.`,
+    onOffering(api, s, { n }) {
+      if (!s.owner.isPlayer || !(n > 0)) return;
+      const e = api.randomEnemy();
+      if (e) api.apply(e, 'bleed', n * s.n, { raw: true });
+    },
+  },
+  waitingMoon: {
+    name: 'Waiting Moon', zh: '候月', kind: 'power', desc: (n) => `Whenever a Delay effect happens, gain ${3 * n} Guard and deal ${3 * n} damage to a random foe.`,
+    onDelayedResolve(api, s) {
+      if (!s.owner.isPlayer || api.over()) return;
+      api.guard(3 * s.n);
+      api.damage(null, 3 * s.n);
+    },
+  },
+  unhurried: {
+    name: 'Unhurried Heart', zh: '从容', kind: 'power', desc: (n) => `At the end of your turn, your ${n} costliest card(s) in hand are retained.`,
+    onTurnEnd(api, s) {
+      if (!s.owner.isPlayer) return;
+      const cands = api.c.hand.filter((inst) => {
+        const d = CARD_DEFS[inst.id];
+        return d && d.type !== 'curse' && !inst.fleeting && !instFlag(inst, 'fleeting') && !instFlag(inst, 'unplayable') && !instFlag(inst, 'retain') && !inst.retainOnce;
+      });
+      cands.sort((a, b) => instCost(b) - instCost(a));
+      for (const inst of cands.slice(0, s.n)) inst.retainOnce = true;
+    },
+  },
+  echoHall: {
+    name: 'Echoing Hall', zh: '回音廊', kind: 'power', desc: (n) => `Your Echo copies deal +${50 * n}% damage and grant ${3 * n} Guard when played.`,
+    mulAttack(api, s, { src }) { return s.owner.isPlayer && src === s.owner && api.c.flags.playingEcho ? 1 + 0.5 * s.n : 1; },
+    onCardPlayed(api, s, { inst }) { if (s.owner.isPlayer && inst.echoCopy) api.guard(3 * s.n); },
+  },
+  calendar: {
+    name: 'Calendar of Years', zh: '万年历', kind: 'power', desc: (n) => `Whenever you add an effect to your timeline, deal ${n} damage to ALL foes.`,
+    onSchedule(api, s) { if (s.owner.isPlayer && !api.over()) api.damageAll(s.n); },
+  },
+  chorus: {
+    name: 'Chorus of Wisps', zh: '灵唱', kind: 'power', desc: (n) => `Whenever you Summon, deal ${n} damage to a random foe.`,
+    onSummon(api, s) { if (s.owner.isPlayer && !api.over()) api.damage(null, s.n); },
+  },
+  ashes: {
+    name: 'Ashes Remember', zh: '灰烬记', kind: 'power', desc: (n) => `Whenever you Sacrifice a spirit, gain ${4 * n} Guard and deal ${3 * n} damage per its power to a random foe.`,
+    onSacrifice(api, s, { sp }) {
+      if (!s.owner.isPlayer) return;
+      api.guard(4 * s.n);
+      if (!api.over()) api.damage(null, 3 * s.n * sp.power);
+    },
+  },
+  oneWithShade: {
+    name: 'One With the Shade', zh: '人灵合一', kind: 'power', desc: (n) => `At the end of your turn, your strongest spirit acts ${n} extra time(s).`,
+    onTurnEnd(api, s) {
+      if (!s.owner.isPlayer) return;
+      const sp = s.owner.spirits.slice().sort((a, b) => b.power - a.power)[0];
+      const def = sp && SPIRITS[sp.id];
+      if (!def || !def.act) return;
+      for (let i = 0; i < s.n && !api.over(); i++) { api.log({ k: 'spiritact', uid: sp.uid, id: sp.id }); def.act(api, sp); }
+    },
+  },
+  ancestralHall: {
+    name: 'Ancestral Hall', zh: '宗祠', kind: 'power', desc: (n) => `At the start of your turn, your weakest spirit gains ${n} power.`,
+    onTurnStart(api, s) {
+      if (!s.owner.isPlayer) return;
+      const sp = s.owner.spirits.slice().sort((a, b) => a.power - b.power)[0];
+      if (sp) api.empower(s.n, (x) => x === sp);
+    },
+  },
+  calamityStar: {
+    name: 'Calamity Star', zh: '灾星', kind: 'power', desc: (n) => `Whenever an Omen fails, deal ${n} damage to a random foe.`,
+    onOmen(api, s, { ok }) { if (!ok && s.owner.isPlayer && !api.over()) api.damage(null, s.n); },
+  },
+  auspicious: {
+    name: 'Auspicious Clouds', zh: '祥云', kind: 'power', desc: (n) => `Whenever an Omen succeeds, deal ${n} damage to ALL foes.`,
+    onOmen(api, s, { ok }) { if (ok && s.owner.isPlayer && !api.over()) api.damageAll(s.n); },
+  },
+  goldenToad: {
+    name: 'Golden Toad', zh: '金蟾', kind: 'power', desc: (n) => `At the start of your turn, gain ${n} Luck.`,
+    onTurnStart(api, s) { if (s.owner.isPlayer) api.apply(s.owner, 'luck', s.n); },
+  },
+  hundredRivers: {
+    name: 'Hundred Rivers', zh: '百川', kind: 'power', desc: (n) => `Whenever you play a card of a different path than the card before it this turn, gain ${n} Guard.`,
+    onCardPlayed(api, s) {
+      if (!s.owner.isPlayer) return;
+      const tp = api.c.turnPlays;
+      if (tp.length >= 2 && tp[tp.length - 1].tags[1] !== tp[tp.length - 2].tags[1]) api.guard(s.n);
     },
   },
   // --- neutral powers ---

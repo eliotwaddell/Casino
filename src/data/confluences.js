@@ -166,4 +166,39 @@ export const CONFLUENCES = [
     hint: 'Set tomorrow waiting, then cast the lots.', text: 'Your next 2 Omens are certain to succeed.',
     effect(api) { api.apply(api.p, 'rigged', 2); },
   },
+  // ---- Phase 5 ----
+  {
+    id: 'cf_held_breath', name: 'Two Breaths Held', zh: '屏息两回', paths: ['sword'],
+    seq: ['sword+skill', 'sword+skill', 'sword+attack+!finisher'],
+    hint: 'Hold your breath twice, then cut once — without Releasing.', text: 'Gain 8 Honed and 2 Sword Intent.',
+    effect(api) { api.apply(api.p, 'honed', 8); api.apply(api.p, 'intent', 2); },
+  },
+  {
+    id: 'cf_ripe_hour', name: 'The Hour Is Ripe', zh: '时至', paths: ['sword', 'time'],
+    seq: ['patient', 'patient'],
+    hint: 'Two techniques that waited, loosed together.', text: 'Deal 10 damage to ALL foes and gain 6 Honed.',
+    effect(api) { api.attackAll(10); api.apply(api.p, 'honed', 6); },
+  },
+  {
+    id: 'cf_blood_clock', name: 'Blood Water-Clock', zh: '血漏', paths: ['blood', 'time'],
+    seq: ['offering', 'delay'],
+    hint: 'Pay in blood, then set a moment waiting.', text: 'Next turn, heal the HP you lost this turn (at most 15).',
+    effect(api) {
+      const h = Math.min(15, api.hpLostTurn());
+      if (h > 0) api.schedule(1, `Blood Water-Clock (${h})`, { type: 'conf', id: 'cf_blood_clock' }, { h });
+    },
+    onDelay(api, d) { api.heal(d.h, api.p, { raw: true }); },
+  },
+  {
+    id: 'cf_fox_fire', name: 'Fox-Fire Divination', zh: '狐火问卜', paths: ['fortune', 'soul'],
+    seq: ['omen', 'summon'],
+    hint: 'Read an omen, then call a spirit.', text: 'Empower all spirits by 1 (by 2 if you hold 5+ Luck).',
+    effect(api) { api.empower(api.st(api.p, 'luck') >= 5 ? 2 : 1); },
+  },
+  {
+    id: 'cf_fortune_turns', name: 'Misfortune Runs Its Course', zh: '否极泰来', paths: ['fortune'],
+    test(plays, c) { return c && c.counters.omenTurnNo === c.turn && (c.counters.omenTurnFails || 0) >= 3; },
+    hint: 'Fail three omens in a single turn.', text: 'Your next 2 Omens are certain to succeed. Gain 1 Qi.',
+    effect(api) { api.apply(api.p, 'rigged', 2); api.qi(1); },
+  },
 ];

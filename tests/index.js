@@ -6,3 +6,4 @@ import './run.test.js';
 import './meta.test.js';
 import './pills.test.js';
 import './i18n.test.js';
+import './cards5.test.js';

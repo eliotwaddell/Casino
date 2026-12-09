@@ -139,3 +139,83 @@ const T = (id, text) => { SWORD.find((c) => c.id === id).text = text; };
 T('sw_sheath', '[Retain]. Gain {blk} Guard and {i} [Sword Intent].');
 T('sw_nine_heavens', 'Deal {dmg} damage to ALL foes 9 times. Gain {i}×3 [Sword Intent].');
 T('sw_whetted', 'Gain {i} [Sword Intent]. Gain 1 [Edge].');
+
+// ---- Phase 5: three Sword archetypes.
+// Flurry (many small hits, Edge): Sparrow-Feather Darts, Wall of Blades, Silk-Thread Sword Net.
+// One Cut (a single, patiently charged blow): Whetstone Breath / [Honed], Ten Years Whetting, Lone Peak Stance, One Cut.
+// Intent hoard (keep Sword Intent instead of Releasing it): Orbiting Flying Swords.
+// Splash hooks: Red-Tassel Blade (Blood: Crimson), Afterimage Cut (Time: Echo).
+SWORD.push(
+  {
+    id: 'sw_sparrow', name: 'Sparrow-Feather Darts', zh: '雀羽镖', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'none',
+    vals: { dmg: 3, n: 3 }, text: 'Deal {dmg} damage to a random foe {n} times.',
+    upgrades: { a: { vals: { dmg: 4 } }, b: { name: 'Feather Storm', vals: { dmg: 2, n: 5 } } },
+    play(api, { v }) { api.attack(null, v.dmg, { hits: v.n, randomEach: true }); },
+  },
+  {
+    id: 'sw_blade_screen', name: 'Wall of Blades', zh: '剑幕', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 4, per: 2 }, text: 'Gain {blk} Guard, +{per} per [Edge] (before cultivation).', tags: ['guard'],
+    upgrades: { a: { vals: { blk: 6, per: 3 } } },
+    play(api, { v }) { api.guard(v.blk + v.per * api.edge()); },
+  },
+  {
+    id: 'sw_silk_net', name: 'Silk-Thread Sword Net', zh: '丝剑网', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { dmg: 5 }, text: 'Whenever you play your 3rd Attack in a turn, and every 3rd after, deal {dmg} damage to ALL foes.',
+    upgrades: { a: { vals: { dmg: 7 } } },
+    play(api, { v }) { api.apply(api.p, 'swordNet', v.dmg); },
+  },
+  {
+    id: 'sw_whetstone', name: 'Whetstone Breath', zh: '磨剑息', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 5, h: 5 }, text: 'Gain {blk} Guard. Gain {h} [Honed].', tags: ['guard', 'honing'],
+    upgrades: { a: { vals: { blk: 7, h: 7 } }, b: { name: 'Oil the Edge', vals: { blk: 2, h: 10 } } },
+    play(api, { v }) { api.guard(v.blk); api.apply(api.p, 'honed', v.h); },
+  },
+  {
+    id: 'sw_ten_year', name: 'Ten Years Whetting', zh: '十年磨剑', path: P, type: 'attack', rarity: 'uncommon', cost: 2, target: 'enemy',
+    vals: { dmg: 10, g: 5 }, retain: true, tags: ['patient'],
+    text: '[Retain]. Deal {dmg} damage, +{g} for each turn this has waited in your hand. Resets when played.',
+    upgrades: { a: { vals: { dmg: 13, g: 6 } }, b: { name: 'Ten Breaths Whetting', cost: 1, vals: { dmg: 6, g: 4 } } },
+    onTurnEndInHand(api, { inst }) { inst.waited = (inst.waited || 0) + 1; },
+    play(api, { v, target, inst, copy }) {
+      if (!copy) { inst.lastWait = inst.waited || 0; inst.waited = 0; }
+      api.attack(target, v.dmg + v.g * (inst.lastWait || 0));
+    },
+  },
+  {
+    id: 'sw_lone_peak', name: 'Lone Peak Stance', zh: '孤峰式', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 2,
+    vals: { pct: 50 }, text: 'The first Attack you play each turn deals +{pct}% damage.',
+    upgrades: { a: { cost: 1 } },
+    play(api, { v }) { api.apply(api.p, 'lonePeak', v.pct); },
+  },
+  {
+    id: 'sw_one_cut', name: 'One Cut Ends the Autumn', zh: '一刀断秋', path: P, type: 'attack', rarity: 'rare', cost: 2, target: 'enemy', realm: 3,
+    vals: { dmg: 12 }, text: 'Double your [Honed], then deal {dmg} damage.',
+    upgrades: {
+      a: { vals: { dmg: 16 } },
+      b: { name: 'Autumn Without Wind', consume: true, text: 'Triple your [Honed], then deal {dmg} damage. [Consume].' },
+    },
+    play(api, { v, target, inst }) {
+      const h = api.st(api.p, 'honed');
+      if (h) api.apply(api.p, 'honed', h * (inst.up === 'b' ? 2 : 1));
+      api.attack(target, v.dmg);
+    },
+  },
+  {
+    id: 'sw_orbit', name: 'Orbiting Flying Swords', zh: '飞剑绕身', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: {}, text: 'At the end of your turn, deal damage equal to half your [Sword Intent] to a random foe.',
+    upgrades: { a: { innate: true, text: '[Innate]. At the end of your turn, deal damage equal to half your [Sword Intent] to a random foe.' } },
+    play(api) { api.apply(api.p, 'orbitSwords', 1); },
+  },
+  {
+    id: 'sw_red_tassel', name: 'Red-Tassel Blade', zh: '赤穗剑', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { dmg: 4 }, text: 'Deal {dmg} damage twice. [Crimson]: three times.',
+    upgrades: { a: { vals: { dmg: 5 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg, { hits: api.crimson() ? 3 : 2 }); },
+  },
+  {
+    id: 'sw_afterimage', name: 'Afterimage Cut', zh: '残影斩', path: P, type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy',
+    vals: { dmg: 4, per: 2 }, text: 'Deal {dmg} damage, +{per} per [Edge]. [Echo].', echo: true,
+    upgrades: { a: { vals: { dmg: 5, per: 3 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg + v.per * api.edge()); },
+  },
+);

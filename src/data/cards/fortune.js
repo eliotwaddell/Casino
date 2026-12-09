@@ -26,7 +26,7 @@ export function omen(api, base) {
   const c = api.c;
   const p = api.p;
   const chance = omenChance(api, base);
-  if (c.counters.omenTurnNo !== c.turn) { c.counters.omenTurnNo = c.turn; c.counters.omenTurnCount = 0; }
+  if (c.counters.omenTurnNo !== c.turn) { c.counters.omenTurnNo = c.turn; c.counters.omenTurnCount = 0; c.counters.omenTurnFails = 0; }
   c.counters.omenTurnCount++;
   let ok = false;
   let forced = false;
@@ -37,7 +37,8 @@ export function omen(api, base) {
     if (!ok && p.st.secondChance) { api.apply(p, 'secondChance', -1); api.say('Second glance — the omen is read again.'); ok = api.rng.next() < chance; }
   }
   api.log({ k: 'omen', ok, chance: forced ? 100 : Math.round(chance * 100) });
-  if (!ok) api.apply(p, 'luck', 1);
+  if (!ok) { api.apply(p, 'luck', 1); c.counters.omenTurnFails = (c.counters.omenTurnFails || 0) + 1; }
+  c.counters.lastOmenOk = ok;
   c.counters.omens = (c.counters.omens || 0) + 1;
   if (ok) c.counters.omenWins = (c.counters.omenWins || 0) + 1;
   for (const s of omenSources(api)) if (s.def.onOmen) s.def.onOmen(api, s, { ok, forced });
@@ -190,3 +191,76 @@ export const FORTUNE = [
   },
 ];
 
+
+// ---- Phase 5: Fortune archetypes.
+// Many omens (roll often, profit from success): Yarrow Stalks, Auspicious Clouds Descend, Sure Thing, Fortune Deferred.
+// Misfortune (profit from failed omens): Calamity Star, Broken Mirror.
+// Hoard (sit on a pile of Luck instead of spending it): Three-Legged Golden Toad, Turn Heaven and Earth.
+// Splash hooks: Dice Cut From Bone (Blood: Offering), Fox Spirit's Wager (Soul: Summon), Fortune Deferred (Time: Delay).
+const fsrc = (id) => ({ type: 'card', id });
+FORTUNE.push(
+  {
+    id: 'fo_yarrow', name: 'Yarrow Stalks', zh: '揲蓍', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 6 }, text: 'Roll two [Omen]s at 50%. Gain {blk} Guard for each success.', tags: ['omen', 'guard'],
+    upgrades: { a: { vals: { blk: 8 } } },
+    play(api, { v }) { for (let i = 0; i < 2; i++) if (omen(api, 0.5)) api.guard(v.blk); },
+  },
+  {
+    id: 'fo_calamity', name: 'Calamity Star', zh: '灾星照命', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { dmg: 5 }, text: 'Whenever an [Omen] fails, deal {dmg} damage to a random foe.',
+    upgrades: { a: { cost: 0 } },
+    play(api, { v }) { api.apply(api.p, 'calamityStar', v.dmg); },
+  },
+  {
+    id: 'fo_broken_mirror', name: 'Broken Mirror', zh: '破镜', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { pc: 25, dmg: 6, dmg2: 18 }, text: '[Omen] {pc}%: deal {dmg2} damage. Otherwise deal {dmg} damage and draw 1.', tags: ['omen'],
+    upgrades: { a: { vals: { dmg: 8, dmg2: 22 } }, b: { name: 'Mended Mirror', vals: { pc: 50, dmg: 6, dmg2: 14 } } },
+    play(api, { v, target }) {
+      if (omen(api, v.pc / 100)) api.attack(target, v.dmg2);
+      else { api.attack(target, v.dmg); api.draw(1); }
+    },
+  },
+  {
+    id: 'fo_toad', name: 'Three-Legged Golden Toad', zh: '三足金蟾', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { l: 1 }, text: 'At the start of your turn, gain {l} [Luck].',
+    upgrades: { a: { innate: true, text: '[Innate]. At the start of your turn, gain {l} [Luck].' } },
+    play(api, { v }) { api.apply(api.p, 'goldenToad', v.l); },
+  },
+  {
+    id: 'fo_reversal', name: 'Turn Heaven and Earth', zh: '运转乾坤', path: P, type: 'attack', rarity: 'rare', cost: 2, target: 'enemy', realm: 3,
+    vals: { dmg: 8, per: 2, cap: 15 }, text: 'Deal {dmg} damage, +{per} for each [Luck] you hold (counts up to {cap}). Keeps your Luck.',
+    upgrades: { a: { vals: { dmg: 10, per: 3 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg + v.per * Math.min(v.cap, api.st(api.p, 'luck'))); },
+  },
+  {
+    id: 'fo_deferred', name: 'Fortune Deferred', zh: '来日方长', path: P, type: 'attack', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { dmg: 8, t: 2 }, text: '[Delay] {t}: roll three [Omen]s at 50%. Deal {dmg} damage to ALL foes for each success.', tags: ['delay', 'omen'],
+    upgrades: { a: { vals: { dmg: 11 } } },
+    play(api, { v }) { api.schedule(v.t, `Fortune Deferred (${v.dmg})`, fsrc('fo_deferred'), { dmg: v.dmg }); },
+    onDelay(api, d) { for (let i = 0; i < 3 && !api.over(); i++) if (omen(api, 0.5)) api.attackAll(d.dmg); },
+  },
+  {
+    id: 'fo_bone_dice', name: 'Dice Cut From Bone', zh: '削骨为骰', path: P, type: 'skill', rarity: 'common', cost: 0, target: 'none',
+    vals: { hp: 3, l: 3 }, text: '[Offering] {hp}. Gain {l} [Luck].', tags: ['offering'],
+    upgrades: { a: { vals: { l: 4 } } },
+    play(api, { v }) { api.offer(v.hp); api.apply(api.p, 'luck', v.l); },
+  },
+  {
+    id: 'fo_fox', name: 'Fox Spirit\'s Wager', zh: '狐仙赌约', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { p: 1, p2: 2 }, text: '[Omen] 50%: [Summon] a Hungry Ghost (power {p2}). Otherwise [Summon] an Ember Wisp (power {p}).', tags: ['omen', 'summon'],
+    upgrades: { a: { vals: { p: 2, p2: 3 } } },
+    play(api, { v }) { if (omen(api, 0.5)) api.summon('ghost', v.p2); else api.summon('wisp', v.p); },
+  },
+  {
+    id: 'fo_auspicious', name: 'Auspicious Clouds Descend', zh: '祥云降', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 4,
+    vals: { dmg: 4 }, text: 'Whenever an [Omen] succeeds, deal {dmg} damage to ALL foes.',
+    upgrades: { a: { cost: 1 } },
+    play(api, { v }) { api.apply(api.p, 'auspicious', v.dmg); },
+  },
+  {
+    id: 'fo_sure_thing', name: 'Sure Thing', zh: '稳操胜券', path: P, type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy',
+    vals: { dmg: 7 }, text: 'Deal {dmg} damage. If your last [Omen] this battle succeeded, deal it twice.',
+    upgrades: { a: { vals: { dmg: 9 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg, { hits: api.c.counters.lastOmenOk ? 2 : 1 }); },
+  },
+);

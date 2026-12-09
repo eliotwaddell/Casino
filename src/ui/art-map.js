@@ -54,7 +54,7 @@ export const PLAYER_ART = 'meditation';
 
 export const SPIRIT_ART = {
   wisp: 'candle-flame', sentinel: 'bordered-shield', ghost: 'ghost', moth: 'butterfly', lantern: 'asian-lantern',
-  ancestor: 'wizard-face', shade: 'shadow-follower', former: 'ghost-ally',
+  ancestor: 'wizard-face', shade: 'shadow-follower', former: 'ghost-ally', serpent: 'snake',
 };
 
 export const PATH_ART = {

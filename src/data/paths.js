@@ -70,6 +70,14 @@ export const SPIRITS = {
     desc: (p) => `Deals ${3 * p} damage; applies ${p} Bleed.`,
     act(api, sp) { const t = api.randomEnemy(); if (!t) return; api.damage(t, 3 * sp.power); api.apply(t, 'bleed', sp.power); },
   },
+  serpent: {
+    name: 'Bone Serpent', zh: '骨蛇', glyph: '蛇',
+    desc: (p) => `Deals ${3 * p} damage to a random foe, then grows 1 power (at most 4 times).`,
+    act(api, sp) {
+      api.damage(null, 3 * sp.power);
+      if ((sp.grown || 0) < 4) { sp.power++; sp.grown = (sp.grown || 0) + 1; }
+    },
+  },
   former: {
     name: 'Former Self', zh: '前身', glyph: '我',
     desc: (p) => `A remnant of a dead life. Deals ${5 * p} damage.`,

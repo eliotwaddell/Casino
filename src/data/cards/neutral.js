@@ -120,6 +120,51 @@ export const NEUTRAL = [
     play(api) { const c = api.c; c.draw.push(...c.discard.splice(0)); api.rng.shuffle(c.draw); api.draw(3); api.qi(2); },
   },
 
+  // ---------- Phase 5: hybrid glue and utility ----------
+  {
+    id: 'two_rivers', name: 'Two Rivers Breath', zh: '双河息', path: N, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 6, d: 2 }, text: 'Gain {blk} Guard. If you have played cards of two or more paths this turn (not counting Qi), draw {d}.', tags: ['guard'],
+    upgrades: { a: { vals: { blk: 8 } } },
+    play(api, { v }) {
+      const paths = new Set(api.c.turnPlays.map((r) => r.tags[1]).filter((p) => p !== 'neutral' && p !== 'curse'));
+      api.guard(v.blk);
+      if (paths.size >= 2) api.draw(v.d);
+    },
+  },
+  {
+    id: 'iron_bell', name: 'Iron Bell Fist', zh: '铁钟拳', path: N, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { dmg: 6, dmg2: 10 }, text: 'Deal {dmg} damage. If you have Guard, deal {dmg2} instead.',
+    upgrades: { a: { vals: { dmg: 8, dmg2: 13 } } },
+    play(api, { v, target }) { api.attack(target, api.p.guard > 0 ? v.dmg2 : v.dmg); },
+  },
+  {
+    id: 'returning_breath', name: 'Returning Breath', zh: '回气', path: N, type: 'skill', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { blk: 7, q: 1 }, text: 'Gain {blk} Guard. Next turn, gain {q} Qi.', tags: ['guard'],
+    upgrades: { a: { vals: { blk: 10 } } },
+    play(api, { v }) { api.guard(v.blk); api.nextTurnQi(v.q); },
+  },
+  {
+    id: 'spit_sky', name: 'Spit at the Sky', zh: '唾天', path: N, type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy',
+    vals: { dmg: 6, g: 2 }, text: 'Deal {dmg} damage, +1 for every 5 [Gaze]. Gain {g} [Gaze].', tags: ['defiance'],
+    upgrades: { a: { vals: { dmg: 9 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg + Math.floor(api.gazeNow() / 5)); api.gaze(v.g); },
+  },
+  {
+    id: 'jade_palm', name: 'Shattered Jade Palm', zh: '碎玉掌', path: N, type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy',
+    vals: { dmg: 6 }, text: 'The target loses all its Guard. Deal {dmg} damage.',
+    upgrades: { a: { vals: { dmg: 9 } } },
+    play(api, { v, target }) {
+      target.guard = 0; // the following hit's damage log carries the new Guard to the UI
+      api.attack(target, v.dmg);
+    },
+  },
+  {
+    id: 'hundred_rivers', name: 'Hundred Rivers Sutra', zh: '百川经', path: N, type: 'power', rarity: 'rare', cost: 1, target: 'none',
+    vals: { blk: 3 }, text: 'Whenever you play a card of a different path than the card before it this turn, gain {blk} Guard.',
+    upgrades: { a: { vals: { blk: 4 } } },
+    play(api, { v }) { api.apply(api.p, 'hundredRivers', v.blk); },
+  },
+
   // ---------- Afflictions (curses) ----------
   {
     id: 'curse_doubt', name: 'Inner Doubt', zh: '心疑', path: 'curse', type: 'curse', rarity: 'special', cost: 0, target: 'none',

@@ -58,6 +58,10 @@ export const STRINGS_ZH = {
   'Evening Drum ({0})': '暮鼓（{0}）',
   'Autumn {0} ({1})': '第{0}秋（{1}）',
   'Still Hour (8)': '静时（8）',
+  'Seed of Thunder ({0} all)': '雷种（{0} 全体）',
+  'Spirit of Tomorrow': '明日之灵',
+  'Fortune Deferred ({0})': '来日方长（{0}）',
+  'Blood Water-Clock ({0})': '血漏（{0}）',
   // ---- end of life (meta)
   'Realm reached: {0}': '所达境界：{0}',
   'Elites defeated ({0})': '击败恶敌（{0}）',
