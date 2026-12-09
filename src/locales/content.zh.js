@@ -286,6 +286,30 @@ const relics = {
   teacup_world: { text: '你自己的一方小天地：你的回合结束时，[存留]手牌最左侧的2张。' },
   conquest_map: { text: '每当有敌人死去，其余每个敌人失去其气血上限的10%（天劫为4%）。死亡可以连锁。' },
   severing_scissors: { text: '断命每场战斗可用两次。被断命的敌人（天劫除外）气血降至25%或以下时，将被整个剪除。' },
+  // phase 6
+  twin_brush: { text: '每当你本回合打出一门与上一门不同道途的功法，获得3点护体（受修为倍增）。' },
+  straw_sandals: { text: '你在地图上每踏足3处，回复5点气血（受修为倍增）。图标上的数字是剩余步数。' },
+  pawn_ticket: { text: '每当你离开集市而未购买任何东西，当铺付你25枚灵石（随境界增长）。' },
+  soot_kettle: { text: '每当你在歇息处调息，茶水还会从你的功法中洗去一张随机的业障。' },
+  paper_charm: { text: '每场战斗中，你打出的每第4次攻击伤害翻倍。图标上为倒数。' },
+  fork_signpost: { text: '战斗后的功法奖励多一个选项：一门你尚未踏上的道途的功法。' },
+  tea_bowl: { text: '每当你在战斗中服下一枚丹药，抽2张牌。' },
+  yin_yang_pendant: { text: '本回合你已打出2种或以上道途（中立除外）的功法后，你的攻击伤害+3（受修为倍增）。' },
+  wanderer_map: { text: '每个境界的地图多出2处秘境（由奇遇化成），从当前地图开始。' },
+  blood_abacus: { text: '一场战斗中你每失去10点气血，获得1点灵气与1点劲力（每场至多5次）。图标上为尚欠的气血。' },
+  hungry_gourd: { text: '它以亡者为食。你每斩杀5名敌人，它便炼出一枚随机丹药（需有空余丹槽）。图标上为它的进食数。' },
+  meditation_mat: { text: '在歇息处，你可以进行两种不同的行动，而非一种。' },
+  ghost_sheath: { text: '每当你打出一次攻击，你最弱的灵获得1点灵力。每当你召灵，获得1点剑意。' },
+  blood_hourglass: { text: '每当你献祭，所献气血的一半会在2回合后流回。' },
+  thousand_cuts: { text: '计数你每场战斗打出的攻击。第12次时，卷轴展开：对随机敌人造成12次3点伤害（受修为倍增）。' },
+  karmic_scales: { text: '你的回合结束时，若本回合打出的攻击与技法数量相等（各至少2张），下回合获得1点灵气并多抽2张。' },
+  jade_slip_library: { text: '每回合第一门非你主道途的功法打出两次。' },
+  stolen_brush: { text: '每场战斗你触发的第一个汇流触发两次。' },
+  sky_gourd: { text: '你可多携带2枚丹药。每当你在战斗中服下一枚丹药，获得1点灵气。' },
+  heaven_shackle: { text: '每回合多获得1点灵气。你再也无法在歇息处调息。' },
+  crown_red_rivers: { text: '每回合多抽2张牌。每回合开始时，失去3%气血上限的气血。' },
+  ledger_inkwell: { text: '此后你获得的每门功法都已精炼。你获得的天目增加50%。' },
+  defiant_heart: { text: '每回合多获得1点灵气。每当敌人的攻击伤到你，天目+1（每场至多3点）。' },
 };
 
 // ------------------------------------------------------------------ statuses
@@ -650,6 +674,28 @@ const pills = {
   void_step: { text: '获得2层幻身。' },
   primal_qi: { text: '获得3点灵气并抽2张。下回合再获得2点灵气。' },
   demon_blood: { text: '失去20%当前气血。获得7点劲力与2层藏锋。' },
+  bitter_ash: { text: '失去5点气血。抽2张牌并获得1点灵气。' },
+  gambler_pill: { text: '掷一枚铜钱。正面：获得3点灵气。反面：获得1点灵气并失去6点气血。气运让正面更可能。' },
+  fortune_pill: { text: '战斗中：获得3点气运。在地图上：改为获得30枚灵石（随境界增长）。' },
+  borrowed_time: { text: '立即获得3点灵气。下回合少获得2点灵气、少抽1张牌。' },
+  bone_shatter: { text: '剥去一名敌人的全部护体，并施加2层破绽。' },
+  severance_pill: { text: '仅限地图：遗忘一门你选择的功法。失去10%气血上限的气血。' },
+  nine_turns: { text: '仅限地图：随机精炼3门功法。天道注意到了：天目+6。' },
+  heaven_defy: { text: '天目+5。你接下来打出的3张牌各打出两次。' },
+};
+
+// ------------------------------------------------------------------ Heavenly Decrees
+const decrees = {
+  fat_purses: { text: '敌人气血多10%，但战斗所得灵石翻倍。' },
+  narrow_hand: { text: '你每回合少抽1张牌，但第1回合功法耗费减1。' },
+  strife: { text: '每次奇遇都额外提供一场战斗：与恶敌同等强度的一战，以及恶敌的战利品。' },
+  ceaseless_road: { text: '没有歇息处。你赢下的每场战斗回复6点气血（受修为倍增）。' },
+  watching_sky: { text: '以25点天目开局。没有任何东西能降低你的天目。' },
+  glass_bones: { text: '你的气血上限降低30%。每次突破都让你完全恢复。' },
+  empty_bowl: { text: '身无分文地开局；集市要价高25%。在集市遗忘功法免费。' },
+  hasty_foe: { text: '敌人每场战斗开始时获得1点劲力（第4境起2点，第7境起3点）。' },
+  one_road: { text: '功法奖励只提供你主道途（及中立）的功法，但多一个选项。' },
+  burning_incense: { text: '每场战斗以一炷香计时：从第9回合起，每回合开始时失去3点气血（受修为倍增）。' },
 };
 
 // extra English -> Chinese names used when translating dynamic strings
@@ -661,5 +707,5 @@ const names = {
 
 export const CONTENT_ZH = {
   keywords, cards, relics, statuses, spirits, realms, paths, laws, domains, constitutions, origins, confluences, enemies,
-  recollections, achievements, abilities, pills, names, events: EVENTS_ZH, strings: STRINGS_ZH,
+  recollections, achievements, abilities, pills, decrees, names, events: EVENTS_ZH, strings: STRINGS_ZH,
 };

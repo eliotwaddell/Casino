@@ -1,5 +1,7 @@
 // Persistent profile across lives: the Unwritten Page.
-import { CARDS, RELICS, ENEMIES, CONFLUENCES, REALMS, ORIGINS, CONSTITUTIONS, PATHS } from '../data/index.js';
+import { CARDS, RELICS, ENEMIES, CONFLUENCES, REALMS, ORIGINS, CONSTITUTIONS, PATHS, DECREES, DECREE_UNLOCK_LIVES } from '../data/index.js';
+import { decreeInk } from '../data/decrees.js';
+import { Rng, makeRngState } from './rng.js';
 import { RECOLLECTIONS, ACHIEVEMENTS } from '../data/recollections.js';
 import { sovereignTitle } from './title.js';
 
@@ -70,6 +72,12 @@ export function concludeLife(meta, run) {
   if (out === 'sovereign') { ink += 60; lines.push(['Ascended as Sovereign', 60]); }
   if (out === 'transcend') { ink += 150; lines.push(['Tore the Ledger of Heaven', 150]); }
   if (run.scrutiny > 0 && ink > 0) { const b = Math.round(ink * 0.1 * run.scrutiny); ink += b; lines.push([`Heaven's Scrutiny ${run.scrutiny}`, b]); }
+  const decreeBase = ink;
+  for (const id of run.decrees || []) {
+    if (!DECREES[id]) continue;
+    const b = decreeInk(id, decreeBase);
+    ink += b; lines.push([`Heavenly Decree: ${DECREES[id].name}`, b]);
+  }
   if (ink < 3) { lines.push(['A life, however brief', 3 - ink]); ink = 3; }
 
   // codex
@@ -91,6 +99,7 @@ export function concludeLife(meta, run) {
   if (meta.lives === 1) freeUnlock('path_time', 'The Page remembers an hourglass. The Time path is open to you.');
   if (run.realm >= 3) freeUnlock('path_soul', 'A lantern flickers in the margin of the Page. The Soul path is open to you.');
   if (run.realm >= 5) freeUnlock('path_fortune', 'Dice rattle somewhere in the Ledger\'s binding. The Fortune path is open to you.');
+  if (meta.lives === DECREE_UNLOCK_LIVES) unlocked.push('The Ordinance tires of reconciling you, and offers terms. Heavenly Decrees may now be accepted before a new life.');
 
   let title = null;
   if (out === 'sovereign' || out === 'transcend') {
@@ -102,7 +111,7 @@ export function concludeLife(meta, run) {
   const entry = {
     life: meta.lives, at: Date.now(), seed: run.seed, daily: run.daily, origin: run.origin, constitution: run.constitution,
     realm: run.realm, outcome: out, deathBy: run.deathBy || null, path: dominant(run), deck: run.deck.map((c) => c.id + (c.up ? '+' + c.up : '')),
-    relics: run.relics.slice(), gaze: run.gaze, scrutiny: run.scrutiny, title: title ? title.name : null, stats: { ...run.stats }, ink,
+    relics: run.relics.slice(), decrees: (run.decrees || []).slice(), gaze: run.gaze, scrutiny: run.scrutiny, title: title ? title.name : null, stats: { ...run.stats }, ink,
     chronicle: run.chronicle.slice(-12),
   };
   meta.history.unshift(entry);
@@ -146,6 +155,14 @@ export function applyRecollection(meta, id) {
   if (R.path && !u.paths.includes(R.path)) u.paths.push(R.path);
   if (R.origin && !u.origins.includes(R.origin)) u.origins.push(R.origin);
   if (R.constitution && !u.consts.includes(R.constitution)) u.consts.push(R.constitution);
+}
+
+/** Heavenly Decrees are offered once the Ordinance has reconciled your death enough times. */
+export function decreesUnlocked(meta) { return (meta.lives || 0) >= DECREE_UNLOCK_LIVES; }
+/** The Daily Trial's Decrees: 1–2, seeded by the date alone (independent of the trial's other rolls). */
+export function dailyDecrees(date) {
+  const r = new Rng(makeRngState('daily-decrees:' + date));
+  return r.sample(Object.keys(DECREES), r.chance(0.5) ? 2 : 1);
 }
 
 export function availableOrigins(meta) { return Object.keys(ORIGINS).filter((id) => meta.unlocked.origins.includes(id)); }

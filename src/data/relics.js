@@ -282,3 +282,215 @@ export const RELICS = {
     onEnemyHpLost(api, s, { e }) { if (e.mem.severed && !e.boss && e.hp > 0 && e.hp <= e.maxHp * 0.25) { api.say('The scissors close.'); api.damage(e, e.hp, { raw: true, pierce: true }); } },
   },
 };
+
+// ---- phase 6: hybrids, map/market/rest treasures, counters, boss treasures ----
+// Run-level hooks live under `run` (called by core/run.js: onNode, onLeaveMarket, onRecuperate, afterCombat, onGain,
+// plus flags such as secrets/restActions/noRecuperate/refineGains/forkCard). `badge(run, c)` returns a small number the
+// top bar shows on the treasure's chip (a counter worth watching). Boss treasures (rarity 'boss') are only offered as a
+// pick-one-of-three after certain Tribulations (see BOSS_RELIC_REALMS in run.js): strong, with a price.
+const pathTag = (rec) => rec && rec.tags[1];
+const realPath = (p) => p && p !== 'neutral' && p !== 'curse';
+Object.assign(RELICS, {
+  // ---------- common ----------
+  twin_brush: {
+    name: 'Two-Coloured Brush', zh: '双色笔', rarity: 'common', glyph: '笔',
+    text: 'Whenever you play a technique of a different path from the technique before it this turn, gain 3 Guard (scales).',
+    onCardPlayed(api, s, { def }) {
+      const tp = api.c.turnPlays;
+      const prev = pathTag(tp[tp.length - 2]);
+      if (realPath(prev) && realPath(def.path) && prev !== def.path) api.guard(3);
+    },
+  },
+  straw_sandals: {
+    name: 'Straw Sandals of the Long Road', zh: '远道草鞋', rarity: 'common', glyph: '鞋',
+    text: 'Every 3rd place you set foot on the map, heal 5 HP (scales). The chip counts the steps left.',
+    badge(run) { return 3 - ((run.relicMem && run.relicMem.straw_sandals) || 0) % 3; },
+    run: {
+      onNode(run, R) {
+        if (R.memAdd(run, 'straw_sandals', 1) % 3 === 0) {
+          const h = Math.round(5 * R.realmDef(run).potency);
+          run.hp = Math.min(run.maxHp, run.hp + h);
+          R.chronicle(run, `The long road mends you: +${h} HP.`);
+        }
+      },
+    },
+  },
+  pawn_ticket: {
+    name: 'Unredeemed Pawn Ticket', zh: '当票', rarity: 'common', glyph: '当',
+    text: 'Whenever you leave a market without buying anything, the pawnbroker pays you 25 spirit stones (scales).',
+    run: {
+      onLeaveMarket(run, R, bought) {
+        if (bought) return;
+        const n = Math.round(25 * R.stoneFactor(run));
+        run.stones += n;
+        R.chronicle(run, `Redeemed an old pawn ticket for ${n} spirit stones.`);
+      },
+    },
+  },
+  soot_kettle: {
+    name: 'Soot-Black Kettle', zh: '黑壶', rarity: 'common', glyph: '壶',
+    text: 'Whenever you Recuperate at a rest site, the tea also washes a random Affliction out of your deck.',
+    run: {
+      onRecuperate(run, R) {
+        const curse = run.deck.find((c) => R.CARDS[c.id].path === 'curse');
+        if (!curse) return '';
+        R.removeCardFromDeck(run, curse.uid);
+        return `The kettle's tea washes away ${R.CARDS[curse.id].name}.`;
+      },
+    },
+  },
+  paper_charm: {
+    name: 'Talisman of Small Luck', zh: '小吉符', rarity: 'common', glyph: '符',
+    text: 'Every 4th Attack you play in a battle deals double damage. The chip counts down.',
+    badge(run, c) { return c ? 4 - (c.counters.paper_charm || 0) % 4 : null; },
+    onBeforePlay(api, s, { def }) { if (def.type === 'attack') api.c.flags.charmHot = api.counter('paper_charm', 1) % 4 === 0; },
+    mulAttack(api, s, { src }) { return src && src.isPlayer && api.c.flags.charmHot ? 2 : 1; },
+    onCardPlayed(api) { api.c.flags.charmHot = false; },
+  },
+  fork_signpost: {
+    name: 'Signpost at the Fork', zh: '岔路碑', rarity: 'common', glyph: '岔',
+    text: 'Technique rewards after battles add one more choice: a technique of a path you have not yet walked.',
+    run: { forkCard: true },
+  },
+  tea_bowl: {
+    name: 'Chipped Tea Bowl', zh: '缺口茶碗', rarity: 'common', glyph: '碗',
+    text: 'Whenever you swallow a pill in battle, draw 2 cards.',
+    onPillUsed(api) { api.draw(2); },
+  },
+  // ---------- uncommon ----------
+  yin_yang_pendant: {
+    name: 'Pendant of Two Currents', zh: '阴阳佩', rarity: 'uncommon', glyph: '佩',
+    text: 'Once you have played techniques of 2 or more paths this turn (not Neutral), your attacks deal +3 damage (scales).',
+    addAttack(api, s, { src }) {
+      if (!src || !src.isPlayer || api.c.phase !== 'player') return 0;
+      const ps = new Set(api.c.turnPlays.map(pathTag).filter(realPath));
+      return ps.size >= 2 ? 3 * api.potency : 0;
+    },
+  },
+  wanderer_map: {
+    name: 'Wanderer\'s Map', zh: '游方图', rarity: 'uncommon', glyph: '图',
+    text: 'Every realm\'s map shows 2 more Secret Realms (Encounters become them), starting with the map you are on.',
+    run: { secrets: 2, onGain(run, R) { R.addSecrets(run, 2); } },
+  },
+  blood_abacus: {
+    name: 'Blood Abacus', zh: '血算盘', rarity: 'uncommon', glyph: '盘', path: 'blood',
+    text: 'For every 10 HP you lose in a battle, gain 1 Qi and 1 Might (up to 5 times per battle). The chip counts the HP still owed.',
+    badge(run, c) { return c && (c.counters.abacus_n || 0) < 5 ? 10 - (c.counters.abacus_hp || 0) : null; },
+    onPlayerHpLost(api, s, { n }) {
+      api.counter('abacus_hp', n);
+      while (api.counter('abacus_hp') >= 10 && api.counter('abacus_n') < 5) {
+        api.counter('abacus_hp', -10); api.counter('abacus_n', 1);
+        if (api.c.phase === 'player') api.qi(1); else api.nextTurnQi(1);
+        api.apply(api.p, 'might', 1);
+      }
+    },
+  },
+  hungry_gourd: {
+    name: 'Gourd of the Hungry Ghost', zh: '饿鬼葫', rarity: 'uncommon', glyph: '饿',
+    text: 'It feeds on the fallen. Every 5 foes you slay, it brews a random pill (when you have a free slot). The chip counts its meal.',
+    badge(run) { return (run.relicMem && run.relicMem.hungry_gourd) || 0; },
+    run: {
+      afterCombat(run, R, { killed }) {
+        R.memAdd(run, 'hungry_gourd', killed);
+        while (run.relicMem.hungry_gourd >= 5 && R.pillRoom(run)) {
+          run.relicMem.hungry_gourd -= 5;
+          const id = R.rollPill(run);
+          R.gainPill(run, id);
+          R.chronicle(run, `The hungry gourd brews a ${R.PILLS[id].name}.`);
+        }
+      },
+    },
+  },
+  meditation_mat: {
+    name: 'Threadbare Meditation Mat', zh: '旧蒲团', rarity: 'uncommon', glyph: '团',
+    text: 'At rest sites you may take two different actions instead of one.',
+    run: { restActions: 2 },
+  },
+  ghost_sheath: {
+    name: 'Ghost-Haunted Scabbard', zh: '鬼鞘', rarity: 'uncommon', glyph: '鞘',
+    text: 'Whenever you play an Attack, your weakest spirit gains 1 power. Whenever you summon, gain 1 Sword Intent.',
+    onCardPlayed(api, s, { def }) {
+      if (def.type !== 'attack') return;
+      const sp = api.p.spirits.slice().sort((a, b) => a.power - b.power)[0];
+      if (sp) sp.power += 1;
+    },
+    onSummon(api) { api.apply(api.p, 'intent', 1); },
+  },
+  blood_hourglass: {
+    name: 'Hourglass Filled With Blood', zh: '血沙漏', rarity: 'uncommon', glyph: '血',
+    text: 'Whenever you make an Offering, half the HP you offered flows back 2 turns later.',
+    onOffering(api, s, { n }) { if (n > 0) api.schedule(2, 'Blood returns', { type: 'relic', id: 'blood_hourglass' }, { n: Math.ceil(n / 2) }); },
+    onDelay(api, data) { api.heal(data.n, api.p, { raw: true }); },
+  },
+  // ---------- rare ----------
+  thousand_cuts: {
+    name: 'Scroll of a Thousand Cuts', zh: '千刃卷', rarity: 'rare', glyph: '刃',
+    text: 'Count the Attacks you play each battle. On the 12th, the scroll unrolls: 12 cuts of 3 damage at random foes (scales).',
+    badge(run, c) { const n = c ? c.counters.cuts || 0 : 0; return c && n < 12 ? 12 - n : null; },
+    onCardPlayed(api, s, { def }) {
+      if (def.type !== 'attack' || api.counter('cuts', 1) !== 12) return;
+      api.say('A thousand cuts unroll from the scroll.');
+      for (let i = 0; i < 12 && !api.over(); i++) api.damage(null, 3);
+    },
+  },
+  karmic_scales: {
+    name: 'Scales of Karmic Balance', zh: '因果秤', rarity: 'rare', glyph: '秤',
+    text: 'At the end of your turn, if you played exactly as many Attacks as Skills (at least 2 each), next turn gain 1 Qi and draw 2.',
+    onTurnEnd(api) {
+      let atk = 0, sk = 0;
+      for (const r of api.c.turnPlays) { if (r.tags[0] === 'attack') atk++; else if (r.tags[0] === 'skill') sk++; }
+      if (atk >= 2 && atk === sk) { api.nextTurnQi(1); api.nextTurnDraw(2); api.say('The scales balance.'); }
+    },
+  },
+  jade_slip_library: {
+    name: 'Library of Borrowed Jade Slips', zh: '借简阁', rarity: 'rare', glyph: '简', minRealm: 4,
+    text: 'The first technique each turn from a path other than your main path is played twice.',
+    extraPlays(api, s, { def }) {
+      const c = api.c;
+      if (def.type === 'power' || !realPath(def.path) || def.path === c.flags.mainPath || c.flags.slipTurn === c.turn) return 0;
+      c.flags.slipTurn = c.turn;
+      return 1;
+    },
+  },
+  stolen_brush: {
+    name: 'Brush Stolen From the Ledger', zh: '窃天笔', rarity: 'rare', glyph: '窃', minRealm: 6,
+    text: 'The first Confluence you trigger each battle triggers twice.',
+    onConfluence(api, s, { cf }) {
+      if (api.c.flags.brushUsed || api.over()) return;
+      api.c.flags.brushUsed = true;
+      api.say('The stolen brush writes it again.');
+      cf.effect(api, { target: api.randomEnemy() });
+    },
+  },
+  sky_gourd: {
+    name: 'Gourd That Swallowed the Sky', zh: '吞天葫', rarity: 'rare', glyph: '吞', minRealm: 7,
+    text: 'You may carry 2 more pills. Whenever you swallow a pill in battle, gain 1 Qi.',
+    run: { onGain(run) { run.pillSlots = (run.pillSlots || 3) + 2; } },
+    onPillUsed(api) { api.qi(1); },
+  },
+  // ---------- boss (pick one of three after a Tribulation) ----------
+  heaven_shackle: {
+    name: 'Shackle of the Ordinance', zh: '天锁', rarity: 'boss', glyph: '锁',
+    text: 'Gain 1 more Qi every turn. You can no longer Recuperate at rest sites.',
+    onCombatStart(api) { api.p.qiMax += 1; },
+    run: { noRecuperate: true },
+  },
+  crown_red_rivers: {
+    name: 'Crown of Red Rivers', zh: '赤河冠', rarity: 'boss', glyph: '冠',
+    text: 'Draw 2 more cards every turn. At the start of each turn, lose 3% of your max HP.',
+    onCombatStart(api) { api.p.drawN += 2; },
+    onTurnStart(api) { api.loseHp(api.p, Math.max(1, Math.ceil(api.p.maxHp * 0.03))); },
+  },
+  ledger_inkwell: {
+    name: 'Inkwell of the Ledger', zh: '天册墨池', rarity: 'boss', glyph: '池',
+    text: 'Every technique you gain from now on arrives already refined. You gain 50% more Heaven\'s Gaze.',
+    run: { refineGains: true, gazeMul: 1.5 },
+    modGaze(api, s, g) { return g > 0 ? g * 1.5 : g; },
+  },
+  defiant_heart: {
+    name: 'Heart That Refuses', zh: '逆心', rarity: 'boss', glyph: '逆',
+    text: 'Gain 1 more Qi every turn. Whenever a foe\'s attack wounds you, Heaven\'s Gaze +1 (up to 3 per battle).',
+    onCombatStart(api) { api.p.qiMax += 1; },
+    onPlayerAttacked(api, s, { dealt }) { if (dealt > 0 && api.counter('defiant', 0) < 3) { api.counter('defiant', 1); api.gaze(1); } },
+  },
+});

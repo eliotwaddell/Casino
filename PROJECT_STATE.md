@@ -92,3 +92,11 @@ like the wall; translate dev panel.
   foeHp/eliteHp/bossHp/dmgMul + SUMMON_CAPS; anti-stall (foe Guard fades after turn 20). Mobile: combat pinned to the
   real visible height (`--app-h` from innerHeight), SVG filters off on touch, hover only on hover devices, paper grain
   is a pre-rendered tile (img/paper.png), long-press tooltips don't tap.
+- Phase 6 (variety + Heavenly Decrees): +23 treasures appended at the end of src/data/relics.js (hybrid, map/market/rest,
+  live counters via `badge(run, c)` shown on top-bar chips, 4 `rarity:'boss'` treasures offered pick-1-of-3 after the
+  R3/R6 Tribulations — `BOSS_RELIC_REALMS`, `takeBossRelic`). Run-level treasure hooks live in `relic.run`
+  (onNode/onLeaveMarket/onRecuperate/afterCombat/onGain + flags) and get a helper object from run.js; per-life counters
+  in `run.relicMem` (combat: `api.mem`). +8 pills (`mapScreen` = map-screen-only). Heavenly Decrees 天命诏
+  (src/data/decrees.js): up to 3 per life, chosen on the new-life screen once 3 lives are lived; combat hooks like relics,
+  run rules via `runMods/runFlag` in run.js; bonus Ink % in the tally; the Daily Trial rolls 1–2 by date (`dailyDecrees`).
+  Tests: tests/relics3.test.js.

@@ -24,6 +24,7 @@ export function mkCombat(o = {}) {
     dmgMul: o.dmgMul || 1,
     flags: o.flags || {},
     pills: o.pills || [],
+    decrees: o.decrees || [],
   });
 }
 

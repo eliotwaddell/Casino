@@ -129,6 +129,12 @@ registerScreen('reward', (root) => {
       h('span.relic-big', null, icon(relicArt(rw.relic, RELICS[rw.relic]))),
       h('div', null, h('b', null, tn(RELICS[rw.relic])), ' ', h('span.zh', null, tz(RELICS[rw.relic])), h('p', null, ct('relics', rw.relic, 'text', RELICS[rw.relic].text))),
       rw.relicTaken ? h('span.dim', null, t('Taken')) : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('relic'); }) }, t('Take'))) : null,
+    rw.bossRelics ? h('div.boss-offer', null,
+      h('h3', null, t(rw.bossTaken ? 'A boss treasure claimed' : 'The Tribulation leaves treasures behind — take one')),
+      rw.bossRelics.map((id) => h('div.relic-offer', { class: rw.bossTaken ? (rw.bossTaken === id ? 'taken chosen' : 'taken') : '' },
+        h('span.relic-big', null, icon(relicArt(id, RELICS[id]))),
+        h('div', null, h('b', null, tn(RELICS[id])), ' ', h('span.zh', null, tz(RELICS[id])), h('p', null, ct('relics', id, 'text', RELICS[id].text))),
+        rw.bossTaken ? (rw.bossTaken === id ? h('span.dim', null, t('Taken')) : null) : h('button.btn', { onclick: act(() => { R.takeBossRelic(run, id); sfx('relic'); }) }, t('Take'))))) : null,
     rw.pill ? h('div.relic-offer', { class: rw.pillTaken ? 'taken' : '' },
       h('span', { class: `pill big tier-${PILLS[rw.pill].tier}` }, icon(pillArt(rw.pill))),
       h('div', null, h('b', null, tn(PILLS[rw.pill])), ' ', h('span.zh', null, tz(PILLS[rw.pill])), h('p', null, ct('pills', rw.pill, 'text', PILLS[rw.pill].text))),
@@ -201,13 +207,16 @@ registerScreen('market', (root) => {
 registerScreen('rest', (root) => {
   const run = App.run;
   const rs = run.rest;
+  const used = rs.used || [];
   const heal = Math.round(run.maxHp * 0.3);
   root.appendChild(h('div.panel.center.rest', null,
     h('div.rest-art', null, icon('meditation')),
     h('h2', null, t('Closed-Door Seclusion '), h('span.zh', null, isZh() ? '' : '闭关')),
-    rs.done ? h('p.event-result', null, tx(rs.result || 'You emerge.')) : h('div.choices.wide', null,
-      h('button.choice', { onclick: act(() => R.restAction(run, 'heal')) }, h('span.ct', null, t('Recuperate '), h('span.zh', null, isZh() ? '' : '调息')), h('span.ch', null, t('Heal {n} HP', { n: heal }))),
-      h('button.choice', { disabled: !R.promptCandidates(run, 'refine').length, onclick: act(() => R.restAction(run, 'refine')) }, h('span.ct', null, t('Refine '), h('span.zh', null, isZh() ? '' : '精炼')), h('span.ch', null, t(run.realm >= 3 ? 'Refine a technique (some may branch two ways)' : 'Refine a technique'))),
+    rs.lines && rs.lines.length ? h('p.event-result', null, rs.lines.map(tx).join(' ')) : rs.done ? h('p.event-result', null, tx(rs.result || 'You emerge.')) : null,
+    !rs.done && R.restActions(run) > 1 ? h('p.small.dim', null, t('Actions left here: {n}', { n: R.restActions(run) - (rs.used || []).length })) : null,
+    rs.done ? null : h('div.choices.wide', null,
+      h('button.choice', { disabled: !R.canRecuperate(run) || used.includes('heal'), onclick: act(() => R.restAction(run, 'heal')) }, h('span.ct', null, t('Recuperate '), h('span.zh', null, isZh() ? '' : '调息')), h('span.ch', null, R.canRecuperate(run) ? t('Heal {n} HP', { n: heal }) : t('Sealed by the Shackle of the Ordinance'))),
+      h('button.choice', { disabled: !R.promptCandidates(run, 'refine').length || used.includes('refine'), onclick: act(() => R.restAction(run, 'refine')) }, h('span.ct', null, t('Refine '), h('span.zh', null, isZh() ? '' : '精炼')), h('span.ch', null, t(run.realm >= 3 ? 'Refine a technique (some may branch two ways)' : 'Refine a technique'))),
       h('button.choice', { onclick: act(() => R.restAction(run, 'contemplate')) }, h('span.ct', null, t('Contemplate '), h('span.zh', null, isZh() ? '' : '参悟')), h('span.ch', null, t('Choose a technique of your {p} path', { p: tn(PATHS[R.mainPath(run) || 'neutral']) })))),
     rs.done ? h('button.btn', { onclick: act(() => R.leaveRest(run)) }, t('Emerge')) : null));
 });

@@ -655,3 +655,30 @@ body.show-hanzi .num-seal { display: none; }
   .card-row .card { --card-w: clamp(92px, calc((100vw - 52px) / 3), 150px); }
   .card-row { gap: 6px; }
 }
+
+/* ---- Heavenly Decrees (new-life setup) · treasure counters · boss treasures ---- */
+.decrees h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em; }
+.decree-sum { color: var(--crimson); font-family: inherit; font-weight: 600; }
+.decree-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; }
+.decree { display: flex; align-items: center; gap: .4em; min-height: 44px; min-width: 0; padding: .3em .55em; text-align: left;
+  background: rgba(255,255,255,.4); border: 1px solid var(--ink3); border-radius: 8px; font-size: .88rem; line-height: 1.15; }
+.decree .decree-ic { font-size: 1.45em; color: var(--ink2); }
+.decree .decree-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.decree .decree-ink { flex: 0 0 auto; color: var(--jade2); font-weight: 600; }
+.decree.sel { border: 2px solid var(--crimson); background: #fff8ea; }
+.decree.sel .decree-ic { color: var(--crimson); }
+.decree:disabled { opacity: .45; }
+.decree-text { margin: .5em 0 0; padding-left: 1.1em; font-size: .85rem; }
+.decree-text li { margin: .15em 0; }
+.decree-locked .decree-lock-ic { font-size: 1.1em; vertical-align: -.2em; }
+.relic-chip { position: relative; }
+.relic-chip .relic-ct { position: absolute; right: -5px; bottom: -5px; min-width: 1.25em; height: 1.25em; padding: 0 .2em; border-radius: 99px;
+  background: var(--crimson); color: #fff; font: 600 .62rem/1.25em system-ui, sans-serif; text-align: center; pointer-events: none; }
+.relic-chip.decree-chip { border-color: var(--crimson); color: #f0b7a8; }
+@media (max-width: 820px) { .topbar .relic-chip.decree-chip { order: 11; } }
+.boss-offer { width: 100%; }
+.boss-offer .relic-offer.chosen { opacity: 1; border-color: var(--gold); }
+@media (max-width: 420px) {
+  .decree-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .decree { font-size: .82rem; padding: .3em .4em; }
+}

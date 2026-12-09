@@ -1,13 +1,13 @@
 // App shell: state, router, top bar, tooltips, modals. Screens live in ./screens/*.js.
 import { h, clear, $ } from './dom.js';
 import { loadMeta, saveMeta, loadRun, saveRun, clearRun } from '../core/save.js';
-import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS, PILLS } from '../data/index.js';
+import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS, PILLS, DECREES } from '../data/index.js';
 import { GLOSSARY } from './glossary.js';
 import { cardTooltipHTML, renderCard } from './cardview.js';
 import { setSound, setMusic, setVolumes, sfx } from './audio.js';
 import { fxState } from './fx.js';
 import { setLang, t, tn, ct, tx, kwEntry } from '../i18n.js';
-import { usePillOnMap, discardPill } from '../core/run.js';
+import { usePillOnMap, discardPill, canUsePillOnMap } from '../core/run.js';
 import { icon, relicArt, pillArt, uiArt, pathArt } from './art.js';
 
 export const App = {
@@ -88,16 +88,26 @@ function topBar(run) {
     h('div.tb-stat.stones', { 'data-tip': 'txt:' + encodeURIComponent(t('Spirit stones — the currency of cultivators.')) }, h('i', null, '◈'), String(run.stones + (c ? c.stonesGain : 0))),
     h('div.tb-stat.gaze', { class: 'g-' + gazeLevel, 'data-tip': 'kw:Gaze' }, icon(uiArt('gaze'), 'eye'), h('span.gbar', null, h('span', { style: { width: `${run.gaze}%` } })), String(run.gaze + (c ? Math.round(c.gazeGain) : 0))),
     run.renown || run.infamy ? h('div.tb-stat.align', { 'data-tip': 'txt:' + encodeURIComponent(t('Renown {r} — the righteous favor you (discounts, sect missions) but demonic assassins hunt you at 3+.<br>Infamy {i} — black markets open to you at 2+, righteous avengers hunt you at 3+.', { r: run.renown, i: run.infamy })) }, h('span.ren', null, icon('bell-shield'), String(run.renown)), h('span.inf', null, icon('devil-mask'), String(run.infamy))) : null,
-    h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, icon(relicArt(id, RELICS[id]))))),
+    h('div.tb-relics', null, run.relics.map((id) => h('span.relic-chip', { 'data-tip': 'relic:' + id }, icon(relicArt(id, RELICS[id])), relicBadge(run, id)))),
     !c && run.pills && run.pills.length ? h('div.tb-pills', null, run.pills.map((id, i) => h('button', { class: `pill sm tier-${PILLS[id].tier}`, 'data-tip': 'pill:' + id, onclick: () => pillMenu(i) }, icon(pillArt(id))))) : null,
     run.law ? h('span.relic-chip.law', { 'data-tip': 'law:' + run.law }, icon(uiArt('law'))) : null,
     run.domain ? h('span.relic-chip.domain', { 'data-tip': 'domain:' + run.domain }, icon(uiArt('domain'))) : null,
+    run.decrees && run.decrees.length ? h('span.relic-chip.decree-chip', { 'data-tip': 'decree:' + run.decrees.join(','), 'aria-label': t('Heavenly Decrees') }, icon(uiArt('decree')), h('small.relic-ct', null, String(run.decrees.length))) : null,
     run.daoSeed ? h('span.relic-chip.seed', { 'data-tip': 'txt:' + encodeURIComponent(t('Dao Seed: {p}. Play {p} techniques to build Insight; it Blossoms in battle.', { p: tn(PATHS[run.daoSeed]) })) }, icon(uiArt('seed'))) : null,
     h('div.tb-spacer'),
     h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: t('Deck (D)') }, icon(uiArt('deck')), String(run.deck.length)),
     h('button.tb-btn', { onclick: () => showMenu(), title: t('Menu (Esc)') }, '☰'),
     h('div.tb-break'),
   );
+}
+
+/** a treasure's live counter (def.badge), shown as a small number on its chip */
+function relicBadge(run, id) {
+  const R = RELICS[id];
+  if (!R || !R.badge) return null;
+  let n = null;
+  try { n = R.badge(run, run.combat); } catch { n = null; }
+  return n == null || n === '' ? null : h('small.relic-ct', null, String(n));
 }
 
 // ------------------------------------------------------------ modals
@@ -163,7 +173,7 @@ function pillMenu(i) {
     h('div.modal-title', null, h('span', { class: `pill tier-${P.tier}` }, icon(pillArt(id))), ' ', tn(P), ' ', h('span.zh', null, tn(P) === P.zh ? '' : P.zh)),
     h('p', null, ct('pills', id, 'text', P.text)),
     h('div.row', null,
-      P.mapUse ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('pill'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, t(P.passive ? 'Works on its own.' : 'Use it in battle.')),
+      P.mapUse && canUsePillOnMap(run, i) ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('pill'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, t(P.mapUse ? 'Swallow it while standing on the map.' : P.passive ? 'Works on its own.' : 'Use it in battle.')),
       h('button.btn.ghost', { onclick: () => { discardPill(run, i); closeModal(); save(); render(); } }, t('Discard'))));
   modal(box);
 }
@@ -181,6 +191,7 @@ export function tipHTML(key) {
     case 'txt': return decodeURIComponent(arg);
     case 'kw': { const e = kwEntry(arg, GLOSSARY); return e ? `<b>${e.name}</b><br>${e.text}` : ''; }
     case 'relic': { const r = RELICS[arg]; return r ? `${named(r)}<br>${ct('relics', arg, 'text', r.text)}<br><i class="dim">${t(r.rarity)}</i>` : ''; }
+    case 'decree': return `${named({ name: 'Heavenly Decrees', zh: '天命诏' })}<hr>` + arg.split(',').map((id) => { const d = DECREES[id]; return d ? `${named(d)} <i class="dim">+${d.ink}% ${t('Ink')}</i><br>${ct('decrees', id, 'text', d.text)}` : ''; }).join('<br>');
     case 'law': { const r = LAWS[arg]; return r ? `${named(r)}<br>${ct('laws', arg, 'text', r.text)}` : ''; }
     case 'domain': { const r = DOMAINS[arg]; return r ? `${named(r)}<br>${ct('domains', arg, 'text', r.text)}` : ''; }
     case 'const': { const r = CONSTITUTIONS[arg]; return r ? `${named(r)}<br>${ct('constitutions', arg, 'text', r.text)}` : ''; }

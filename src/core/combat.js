@@ -1,6 +1,6 @@
 // Combat engine. All state is plain JSON (serializable). Content interacts through `api`.
 import {
-  CARDS, STATUSES, RELICS, ENEMIES, CONFLUENCES, LAWS, DOMAINS, SPIRITS, CONSTITUTIONS, REALMS, PATHS,
+  CARDS, STATUSES, RELICS, ENEMIES, CONFLUENCES, LAWS, DOMAINS, SPIRITS, CONSTITUTIONS, REALMS, PATHS, DECREES,
 } from '../data/index.js';
 import { Rng } from './rng.js';
 import { PILLS } from '../data/pills.js';
@@ -83,6 +83,8 @@ export function createCombat(o) {
     hpLostTurn: 0, hpLostCombat: 0,
     timeline: [], echoNext: [],
     relics: (o.relics || []).slice(),
+    decrees: (o.decrees || []).slice(),
+    relicMem: { ...(o.relicMem || {}) }, // per-life relic memory (counters that outlive one battle), copied back by the run
     law: o.law || null, domain: o.domain || null,
     constitution: o.constitution || null, daoSeed: o.daoSeed || null,
     insight: 0, blossomed: false,
@@ -144,6 +146,7 @@ export function addEnemy(c, id, opts = {}) {
 export function hookSources(c) {
   const out = [];
   for (const id of c.relics) if (RELICS[id]) out.push({ def: RELICS[id], kind: 'relic', id, owner: c.player, n: 1 });
+  for (const id of c.decrees || []) if (DECREES[id]) out.push({ def: DECREES[id], kind: 'decree', id, owner: c.player, n: 1 });
   if (c.constitution && CONSTITUTIONS[c.constitution]) out.push({ def: CONSTITUTIONS[c.constitution], kind: 'const', id: c.constitution, owner: c.player, n: 1 });
   if (c.law && LAWS[c.law]) out.push({ def: LAWS[c.law], kind: 'law', id: c.law, owner: c.player, n: 1 });
   if (c.domain && DOMAINS[c.domain]) out.push({ def: DOMAINS[c.domain], kind: 'domain', id: c.domain, owner: c.player, n: 1 });
@@ -281,6 +284,8 @@ export function makeApi(c) {
     log: (entry) => log(c, entry),
     say: (msg) => log(c, { k: 'text', msg }),
     counter: (key, d = 0) => counter(c, key, d),
+    /** per-life relic memory: survives the battle (run.relicMem) */
+    mem: (key, d = 0) => { const m = c.relicMem || (c.relicMem = {}); m[key] = (m[key] || 0) + d; return m[key]; },
     edge: () => c.edge,
     crimson: () => c.player.hp <= c.player.maxHp / 2,
     hpLostTurn: () => c.hpLostTurn,
@@ -987,6 +992,7 @@ export function combatResult(c) {
     stonesGain: c.stonesGain,
     confFound: c.confFound.slice(),
     pills: c.pills.slice(),
+    relicMem: { ...(c.relicMem || {}) },
     stats: { ...c.stats },
     flags: c.flags,
   };

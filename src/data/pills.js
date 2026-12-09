@@ -1,6 +1,7 @@
 // Pills 丹: single-use consumables. Carried in limited slots (run.pillSlots), used for free (no Qi).
 // tier 1 = lesser (any realm), 2 = greater (Golden Hearth+), 3 = heavenly (Law Bearer+).
 // use(api, target) runs in combat. mapUse(ev) runs on the map (ev = eventApi). passive pills trigger themselves.
+// mapScreen: only usable while standing on the map itself (it opens a deck prompt that returns there).
 export const PILL_TIER_REALM = [0, 1, 4, 7];
 
 export const PILLS = {
@@ -91,6 +92,52 @@ export const PILLS = {
     name: 'Demon-Blood Pill', zh: '魔血丹', glyph: '魔', tier: 3, price: 90,
     text: 'Lose 20% of your HP. Gain 7 Might and 2 Hidden Edge.',
     use(api) { api.loseHp(api.p, Math.ceil(api.p.hp * 0.2)); api.apply(api.p, 'might', 7); api.apply(api.p, 'echoBlade', 2); },
+  },
+  // ---------------- phase 6: pills that ask for a decision ----------------
+  bitter_ash: {
+    name: 'Bitter Ash Pill', zh: '苦灰丹', glyph: '灰', tier: 1, price: 35,
+    text: 'Lose 5 HP. Draw 2 cards and gain 1 Qi.',
+    use(api) { api.loseHp(api.p, 5); api.draw(2); api.qi(1); },
+  },
+  gambler_pill: {
+    name: 'Coin-Toss Pill', zh: '掷钱丹', glyph: '掷', tier: 1, price: 35,
+    text: 'Toss a coin. Heads: gain 3 Qi. Tails: gain 1 Qi and lose 6 HP. Luck makes heads likelier.',
+    use(api) {
+      const heads = api.rng.next() < Math.min(0.9, 0.5 + 0.05 * api.st(api.p, 'luck'));
+      api.say(heads ? 'Heads.' : 'Tails.');
+      if (heads) api.qi(3); else { api.qi(1); api.loseHp(api.p, 6); }
+    },
+  },
+  fortune_pill: {
+    name: 'Pill of Passing Fortune', zh: '过运丹', glyph: '运', tier: 1, price: 40,
+    text: 'In battle: gain 3 Luck. On the map: gain 30 spirit stones (scales) instead.',
+    use(api) { api.apply(api.p, 'luck', 3); },
+    mapUse(ev) { ev.stones(30); },
+  },
+  borrowed_time: {
+    name: 'Borrowed-Breath Pill', zh: '借息丹', glyph: '借', tier: 2, price: 60,
+    text: 'Gain 3 Qi now. Next turn you gain 2 less Qi and draw 1 card less.',
+    use(api) { api.qi(3); api.nextTurnQi(-2); api.nextTurnDraw(-1); },
+  },
+  bone_shatter: {
+    name: 'Guard-Shattering Powder', zh: '碎甲散', glyph: '碎', tier: 2, price: 55, target: true,
+    text: 'Strip all Guard from a foe and apply 2 Exposed.',
+    use(api, t) { if (t.guard) { t.guard = 0; api.log({ k: 'guard', to: t.uid, n: 0, guard: 0 }); } api.apply(t, 'exposed', 2); },
+  },
+  severance_pill: {
+    name: 'Dust-Severing Pill', zh: '断尘丹', glyph: '断', tier: 2, price: 70, mapOnly: true, mapScreen: true,
+    text: 'Map only: forget a technique of your choice. Lose 10% of your max HP.',
+    mapUse(ev) { ev.hpPct(-0.1); ev.prompt('remove'); },
+  },
+  nine_turns: {
+    name: 'Nine-Turn Golden Pill', zh: '九转金丹', glyph: '九', tier: 3, price: 130, mapOnly: true,
+    text: 'Map only: refine 3 random techniques. Heaven notices: Gaze +6.',
+    mapUse(ev) { ev.refineRandom(3); ev.gaze(6); },
+  },
+  heaven_defy: {
+    name: 'Heaven-Defying Pill', zh: '逆天丹', glyph: '逆', tier: 3, price: 110,
+    text: 'Heaven\'s Gaze +5. Your next 3 techniques are played twice.',
+    use(api) { api.gaze(5); api.apply(api.p, 'doubleNext', 3); },
   },
 };
 
