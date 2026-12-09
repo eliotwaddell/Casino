@@ -43,7 +43,7 @@ registerScreen('title', (root) => {
   function startDaily(force) {
     if (hasRun && !force) { confirmDialog(t('Abandon your current life for the Daily Trial?'), t('Begin the trial'), () => startDaily(true)); return; }
     const r = new Rng(makeRngState('daily:' + today));
-    const origins = Object.keys(ORIGINS).filter((o) => !ORIGINS[o].path || ['sword', 'blood', 'time', 'soul', 'fortune'].includes(ORIGINS[o].path));
+    const origins = Object.keys(ORIGINS).filter((o) => !ORIGINS[o].path || ['sword', 'blood', 'time', 'soul', 'fortune', 'body'].includes(ORIGINS[o].path));
     const consts = Object.keys(CONSTITUTIONS);
     beginLife({ seed: 'DAILY-' + today, daily: today, origin: r.pick(origins), constitution: r.pick(consts), scrutiny: 2, allPaths: true });
   }
@@ -57,7 +57,7 @@ export function beginLife(o) {
     if (pool.length) { const r = new Rng(makeRngState((o.seed || newSeed()) + ':remember')); remembered = r.sample(pool, 3); }
   }
   const run = newRun(meta, { ...o, remembered });
-  if (o.allPaths) run.unlockedPaths = ['sword', 'blood', 'time', 'soul', 'fortune'];
+  if (o.allPaths) run.unlockedPaths = ['sword', 'blood', 'time', 'soul', 'fortune', 'body'];
   setRun(run);
   sfx('gong');
   App.view = 'run';
