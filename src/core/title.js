@@ -1,7 +1,7 @@
 // Sovereign titles (尊号) derived from what actually happened in a life.
 const PATH_EPI = {
   sword: ['Severing', '剑'], blood: ['Crimson', '血'], time: ['Hourglass', '时'], soul: ['Lantern', '灯'],
-  fortune: ['Starfall', '星'], neutral: ['Boundless', '元'],
+  fortune: ['Starfall', '星'], body: ['Adamant', '刚'], neutral: ['Boundless', '元'],
 };
 
 export function sovereignTitle(run) {
@@ -42,5 +42,5 @@ function buildEpitaph(run, main) {
   if (run.confFound.length) bits.push(`and found ${run.confFound.length} hidden confluence${run.confFound.length > 1 ? 's' : ''}`);
   return bits.join(', ') + '.';
 }
-const ORIGIN_SHORT = { orphan: 'an orphan of Willow Ford', cultist: 'a survivor of the Red Altar', hourglass: 'a temple bellringer', lantern: 'a lantern-keeper\'s child', heir: 'the heir of a fallen clan', gambler: 'a dice-hall foundling' };
+const ORIGIN_SHORT = { orphan: 'an orphan of Willow Ford', cultist: 'a survivor of the Red Altar', hourglass: 'a temple bellringer', lantern: 'a lantern-keeper\'s child', heir: 'the heir of a fallen clan', gambler: 'a dice-hall foundling', quarry: 'a quarry slave' };
 function originName(o) { return ORIGIN_SHORT[o] || 'a nobody'; }

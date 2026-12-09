@@ -285,6 +285,58 @@ export const STATUSES = {
       if (tp.length >= 2 && tp[tp.length - 1].tags[1] !== tp[tp.length - 2].tags[1]) api.guard(s.n);
     },
   },
+  // --- body (Struck = hit by a foe's attack, blocked or not; see the counter in combat.js enemyAct) ---
+  tempering: {
+    name: 'Tempering', zh: '淬体', kind: 'buff',
+    desc: (n) => `${n} Tempering. Hardened by every blow; Body techniques draw on it.`,
+  },
+  retort: {
+    name: 'Retort', zh: '反震', kind: 'buff', scales: true,
+    desc: (n) => `Until your next turn, whenever you are struck by an attack, deal ${n} damage back to the attacker.`,
+    onPlayerAttacked(api, s, { src, dealt, blocked }) {
+      if (s.owner.isPlayer && src && src.alive && dealt + blocked > 0) api.damage(src, s.n, { raw: true });
+    },
+    onTurnStart(api, s) { if (s.owner.isPlayer) delete s.owner.st.retort; },
+  },
+  ironBones: {
+    name: 'Iron Bones', zh: '铁骨', kind: 'power', scales: true,
+    desc: (n) => `At the start of your turn, up to ${n} of the Guard that would fade is kept.`,
+    onRoundEnd(api, s) { if (s.owner.isPlayer) api.c.counters.guardAtRoundEnd = s.owner.guard; },
+    onTurnStart(api, s) {
+      if (!s.owner.isPlayer) return;
+      const had = api.c.counters.guardAtRoundEnd || 0;
+      api.c.counters.guardAtRoundEnd = 0;
+      const back = Math.min(s.n, had - s.owner.guard);
+      if (back <= 0) return;
+      s.owner.guard += back;
+      api.log({ k: 'guard', to: 'p', n: back, guard: s.owner.guard });
+    },
+  },
+  bodyForge: {
+    name: 'Hammered Flesh', zh: '锤身', kind: 'power', desc: (n) => `Whenever you are struck by an attack, gain ${n} Tempering.`,
+    onPlayerAttacked(api, s, { dealt, blocked }) { if (s.owner.isPlayer && dealt + blocked > 0) api.apply(s.owner, 'tempering', s.n); },
+  },
+  anvilHeart: {
+    name: 'Anvil Heart', zh: '砧心', kind: 'power', desc: (n) => `At the end of your turn, gain ${n} Guard (scales) for each Tempering you hold (counts up to 15).`,
+    onTurnEnd(api, s) {
+      if (!s.owner.isPlayer) return;
+      const t = Math.min(15, api.st(s.owner, 'tempering'));
+      if (t > 0) api.guard(s.n * t);
+    },
+  },
+  unbowed: {
+    name: 'Unbowed Wrath', zh: '不屈之怒', kind: 'power', desc: (n) => `Whenever you are struck by an attack, deal ${n} damage (scales) to ALL foes.`,
+    onPlayerAttacked(api, s, { dealt, blocked }) { if (s.owner.isPlayer && dealt + blocked > 0 && !api.over()) api.damageAll(s.n); },
+  },
+  goldenBody: {
+    name: 'Nine-Furnace Body', zh: '九炉金身', kind: 'power',
+    desc: (n) => `At the start of your turn, after drawing, gain Retort equal to your Tempering (counts up to ${n}).`,
+    onAfterDraw(api, s) {
+      if (!s.owner.isPlayer) return;
+      const t = Math.min(s.n, api.st(s.owner, 'tempering'));
+      if (t > 0) api.apply(s.owner, 'retort', t);
+    },
+  },
   // --- neutral powers ---
   ironskin: { name: 'Iron Skin', zh: '铁皮', kind: 'power', desc: () => 'Guard no longer fades between turns.' },
   defiance: {

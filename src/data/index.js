@@ -5,6 +5,7 @@ import { BLOOD } from './cards/blood.js';
 import { TIME } from './cards/time.js';
 import { SOUL } from './cards/soul.js';
 import { FORTUNE } from './cards/fortune.js';
+import { BODY } from './cards/body.js';
 import { STATUSES, bindStatusCards } from './statuses.js';
 import { REALMS, bindCards } from './realms.js';
 import { PATHS, SPIRITS } from './paths.js';
@@ -19,7 +20,7 @@ import { PILLS, PILL_LIST, PILL_TIER_REALM } from './pills.js';
 
 const EVENTS = [...EVENTS1, ...EVENTS2, ...EVENTS3];
 
-export const CARD_LIST = [...NEUTRAL, ...SWORD, ...BLOOD, ...TIME, ...SOUL, ...FORTUNE];
+export const CARD_LIST = [...NEUTRAL, ...SWORD, ...BLOOD, ...TIME, ...SOUL, ...FORTUNE, ...BODY];
 export const CARDS = Object.fromEntries(CARD_LIST.map((c) => [c.id, c]));
 bindCards(CARDS);
 bindStatusCards(CARDS);

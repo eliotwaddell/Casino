@@ -23,8 +23,29 @@ function scoreCard(c, inst) {
   if (d.type === 'skill' && !(d.tags || []).includes('guard')) s += 2.5;
   if ((d.tags || []).includes('offering') && c.player.hp < c.player.maxHp * 0.35) s -= 6;
   if (d.id === 'sw_release' || d.id === 'bl_hemorrhage' || d.id === 'fo_spend') s += (c.player.st.intent || 0) / 2 - 1;
+  if (d.path === 'body') s += bodyScore(c, d, v, inc);
   const cost = cardCost(c, inst);
   if (typeof cost === 'number') s += (2 - cost) * 0.3;
+  return s;
+}
+
+// Body path: brace before blows land, cash Guard into Bulwark strikes, spend Tempering once it has piled up.
+function bodyScore(c, d, v, inc) {
+  const p = c.player;
+  const tags = d.tags || [];
+  const temper = p.st.tempering || 0;
+  let s = 0;
+  if (tags.includes('counter') && d.type !== 'power') s += inc > 0 ? 2 : -1.5;
+  if (tags.includes('bulwark')) {
+    const fromGuard = (p.guard * (v.pct || 0)) / 100 / c.potency;
+    s += fromGuard / 4 - (d.id === 'bo_mountain_falls' && inc > p.guard / 2 ? 3 : 0);
+    if (!v.dmg && fromGuard < 6) s -= 4; // nothing to hit with yet: guard first
+  }
+  if (d.id === 'bo_furnace_gate') s += (temper * v.per) / 4 - 4;
+  if (d.id === 'bo_ten_thousand') s += Math.min(v.cap, temper) * v.dmg / 4 - 3;
+  if (d.id === 'bo_shed_skin') s += temper >= 6 ? temper / 3 : -4;
+  if (d.id === 'bo_anvil_strike' || d.id === 'bo_stone_fist') s += Math.min(v.cap, temper) * v.per / 4;
+  if (d.id === 'bo_unmoving' && p.guard < 8 * c.potency) s -= 2;
   return s;
 }
 

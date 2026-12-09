@@ -5,6 +5,7 @@ export const RECOLLECTIONS = {
   path_time: { name: 'Memory of the Hourglass', zh: '沙漏之忆', cost: 0, path: 'time', origin: 'hourglass', text: 'The Time path, and the life of the Bellringer.', free: true },
   path_soul: { name: 'Memory of Lanterns', zh: '灯之忆', cost: 0, path: 'soul', origin: 'lantern', text: 'The Soul path, and the life of the Lantern-Keeper\'s Child.', free: true },
   path_fortune: { name: 'Memory of Dice', zh: '骰之忆', cost: 0, path: 'fortune', origin: 'gambler', text: 'The Fortune path, and the life of the Dice-Hall Foundling.', free: true },
+  path_body: { name: 'Memory of the Quarry', zh: '石场之忆', cost: 30, path: 'body', origin: 'quarry', text: 'The Body path, and the life of the Quarry Slave of Iron Hill.', req: (m) => m.lives >= 1 },
   origin_heir: { name: 'A Name Struck Out', zh: '除名', cost: 30, origin: 'heir', text: 'You may be born the Heir of a Fallen Clan: rich, indebted, hunted.' },
   market_memory: { name: 'Memory of Prices', zh: '价之忆', cost: 25, text: 'You remember where coin is buried. Begin each life with +40 spirit stones.' },
   rerolls: { name: 'Memory of Alternatives', zh: '歧路之忆', cost: 35, text: 'Once per life, reroll a set of offered techniques.' },

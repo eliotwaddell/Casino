@@ -34,6 +34,11 @@ const keywords = {
   Fortify: { zh: '固守', text: '你的护体不会消散。' },
   Omen: { zh: '卦象', text: '掷一回天道之骰。每点气运使成功率提高8%。卦象失败时获得1点气运。' },
   Luck: { zh: '气运', text: '让每次卦象都偏向你。' },
+  Tempering: { zh: '淬体', text: '受击淬炼而成的持久层数。体道功法会计算或耗尽它。' },
+  Struck: { zh: '受击', text: '被敌人的攻击击中，无论是否被护体挡下。' },
+  Retort: { zh: '反震', text: '直到你的下回合，每当你受到攻击，对攻击者反击等量伤害。' },
+  Bristle: { zh: '棘刺', text: '每当你受到攻击，反击等量伤害。整场战斗持续。' },
+  'Iron Bones': { zh: '铁骨', text: '你的回合开始时，本应消散的护体中至多保留等量。' },
   Ward: { zh: '辟邪', text: '抵消下一个减益。' },
   Mirage: { zh: '幻身', text: '每段攻击至多造成1点气血损失。' },
   Dazed: { zh: '眩晕', text: '跳过下一次行动。' },
@@ -230,6 +235,38 @@ const cards = {
   spit_sky: { text: '造成{dmg}点伤害，每5点[天目]+1。天目+{g}。' },
   jade_palm: { text: '目标失去全部护体。造成{dmg}点伤害。' },
   hundred_rivers: { text: '每当你打出一张与本回合上一张牌道途不同的牌，获得{blk}点护体。' },
+  // body
+  bo_stone_fist: { text: '造成{dmg}点伤害，你每有1点[淬体]+{per}（至多计{cap}点）。' },
+  bo_brace: { text: '获得{blk}点护体。获得{r}点[反震]。' },
+  bo_copper_skin: { text: '获得{blk}点护体。获得{t}点[淬体]。' },
+  bo_shoulder: { text: '造成{dmg}点伤害，外加你当前护体的{pct}%。', up: { b: { name: '山倾', text: '造成{dmg}点伤害，外加你当前护体的{pct}%。失去你的全部护体。' } } },
+  bo_return_palm: { text: '造成{dmg}点伤害。获得{r}点[反震]。' },
+  bo_horse_stance: { text: '获得{blk}点护体。获得{ib}点[铁骨]。' },
+  bo_marrow_breath: { text: '抽{d}张。获得{t}点[淬体]，上一轮你每[受击]一次再+1（至多多{cap}点）。' },
+  bo_anvil_strike: { text: '造成{dmg}点伤害，你每有1点[淬体]+{per}（至多计{cap}点）。保留你的淬体。' },
+  bo_meet_blow: { text: '获得{blk}点护体、{r}点[反震]与{t}点[淬体]。' },
+  bo_shatter_kick: { text: '造成{dmg}点伤害。若你上一轮[受击]过，获得{t}点[淬体]。' },
+  bo_iron_shirt: { text: '获得{blk}点护体。获得{t}点[淬体]。' },
+  bo_counter_elbow: { text: '造成{dmg}点伤害。若你持有[反震]，造成两次。' },
+  bo_knee_chain: { text: '造成{dmg}点伤害。随后每有1点[锋]，获得{blk}点护体。' },
+  bo_guardian_pact: { text: '获得{blk}点护体。[召灵]一只玉卫（力量{p}）。' },
+  bo_hammer_flesh: { text: '每当你[受击]，获得{t}点[淬体]。' },
+  bo_thorn_hide: { text: '获得{b}点[棘刺]（受修为倍增）。' },
+  bo_furnace_gate: { text: '耗尽全部[淬体]：每耗1点造成{per}点伤害（修为倍增前）。' },
+  bo_bulwark_slam: { text: '造成等同你当前护体{pct}%的伤害。' },
+  bo_iron_mountain: { text: '获得{ib}点[铁骨]。' },
+  bo_anvil_heart: { text: '你的回合结束时，你每有1点[淬体]，获得{per}点护体（至多计15点）。' },
+  bo_borrow_force: { text: '获得{r}点[反震]。抽{d}张。', up: { b: { name: '顺势承击' } } },
+  bo_repaying_blow: { text: '造成{dmg}点伤害一次，上一轮你每[受击]一次再多造成一次（至多多{cap}次）。' },
+  bo_grinding_rite: { text: '[献祭]{hp}。获得{t}点[淬体]与{blk}点护体。' },
+  bo_unmoving: { text: '获得{blk}点护体。随后护体翻倍（至多多获得{cap}点，受修为倍增）。' },
+  bo_wall_palm: { text: '对所有敌人造成等同你当前护体{pct}%的伤害。' },
+  bo_vajra: { text: '你的护体不再于回合间消散。每当你[受击]，获得{t}点[淬体]。' },
+  bo_ten_thousand: { text: '你每有1点[淬体]，造成{dmg}点伤害一次（至多{cap}次）。随后失去一半淬体。' },
+  bo_mountain_falls: { text: '造成等同你当前护体{pct}%的伤害两次。随后失去你的全部护体。' },
+  bo_unbowed: { text: '每当你[受击]，对所有敌人造成{dmg}点伤害。' },
+  bo_golden_body: { text: '你的回合开始时，获得等同你[淬体]的[反震]（至多计{cap}点）。' },
+  bo_shed_skin: { text: '耗尽全部[淬体]：每耗1点获得{per}点护体，每耗4点获得1点灵气（至多{q}点）。[消耗]。' },
 };
 
 // ------------------------------------------------------------------ relics
@@ -285,6 +322,7 @@ const relics = {
   consequence_knot: { text: '每当有敌人死去，你打出的下一张牌打出两次。' },
   teacup_world: { text: '你自己的一方小天地：你的回合结束时，[存留]手牌最左侧的2张。' },
   conquest_map: { text: '每当有敌人死去，其余每个敌人失去其气血上限的10%（天劫为4%）。死亡可以连锁。' },
+  quarry_scar: { text: '每场战斗开始时获得2点淬体。每当你受到攻击，获得1点淬体。' },
   severing_scissors: { text: '断命每场战斗可用两次。被断命的敌人（天劫除外）气血降至25%或以下时，将被整个剪除。' },
 };
 
@@ -376,6 +414,13 @@ const statuses = {
   causeBound: { name: '因果', desc: (n) => `你每对它施展一门攻击功法，便记下一个果。其回合开始时，每个果偿还为${n}点伤害（随境界增长）。` },
   effectDue: { name: '果', desc: (n) => `欠下${n}个果，将在其回合开始时化作对你的伤害偿还。` },
   doomclock: { name: '定时', desc: (n) => `再敲${n}下，定时便落在你身上。` },
+  tempering: { name: '淬体', desc: (n) => `${n}点淬体。每一击都使它更坚硬；体道功法以此为凭。` },
+  retort: { name: '反震', desc: (n) => `直到你的下回合，每当你受到攻击，对攻击者反击${n}点伤害。` },
+  ironBones: { name: '铁骨', desc: (n) => `你的回合开始时，本应消散的护体中至多保留${n}点。` },
+  bodyForge: { name: '锤身', desc: (n) => `每当你受到攻击，获得${n}点淬体。` },
+  anvilHeart: { name: '砧心', desc: (n) => `你的回合结束时，你每有1点淬体，获得${n}点护体（受修为倍增，至多计15点）。` },
+  unbowed: { name: '不屈之怒', desc: (n) => `每当你受到攻击，对所有敌人造成${n}点伤害（受修为倍增）。` },
+  goldenBody: { name: '九炉金身', desc: (n) => `你的回合开始时（抽牌后），获得等同你淬体的反震（至多计${n}点）。` },
   threadbound: { name: '命缕', desc: (n) => `每当它的一根命线被剪断，它失去其气血上限的${n}%。` },
 };
 
@@ -413,6 +458,7 @@ const paths = {
   time: { name: '时', desc: '等待与归来的效果。回响之牌下回合重现；迟发之招后至而更重。' },
   soul: { name: '魂', desc: '众灵聚于你身侧，每回合结束时行动。壮之，或焚之。' },
   fortune: { name: '运', desc: '卦象掷动天道之骰。气运偏转每一掷；孤注一掷的赌局回报惊人。' },
+  body: { name: '体', desc: '受击而后还手。淬体随每一击而坚；反震惩戒来犯之敌；铁骨留住护体，坚壁之击以护体伤敌。' },
   curse: { name: '劫', desc: '天道、业力与禁法加诸你身的负累。' },
 };
 
@@ -452,6 +498,7 @@ const origins = {
   hourglass: { text: '你为漏刻寺的僧人敲钟报时。他们说时间是一条河。你疑心它是一只轮。' },
   lantern: { text: '你母亲照看为亡者引路的灯。其中有些亡者，从未离开过你。' },
   heir: { text: '你的家族在天命册上被一笔勾销。你仍有他们的印、他们的债，与他们的仇家。' },
+  quarry: { text: '命中写你十四岁被落石砸死。你却接住了那块石头，监工们从此再没让你忘记这件事。' },
   gambler: { text: '被弃在赌桌上，当作一注无人认领的彩头。从那以后你一直在赢——大多时候。' },
 };
 
@@ -486,6 +533,10 @@ const confluences = {
   cf_ripe_hour: { hint: '两门久候的功法，一并出手。', text: '对所有敌人造成10点伤害，获得6点砺锋。' },
   cf_blood_clock: { hint: '以血付账，再设下待发的刹那。', text: '下回合，回复本回合你失去的气血（至多15点）。' },
   cf_fox_fire: { hint: '读一道卦象，再唤一只灵。', text: '所有灵壮大1（若你有5点以上气运，改为壮大2）。' },
+  cf_hammer_anvil: { hint: '两度稳住身形，再以体出击。', text: '获得3点淬体，并对所有敌人造成等同你一半护体的伤害。' },
+  cf_bell_blade: { hint: '立如洪钟，而后出剑。', text: '每有1点锋，获得3点反震（至少3点）。' },
+  cf_blood_temper: { hint: '先流血，再以体出击。', text: '获得等同本回合你失去气血的淬体（至多6点）。' },
+  cf_mountain_gate: { hint: '唤来一只灵，再稳守阵地。', text: '所有灵壮大1，并获得4点铁骨。' },
   cf_fortune_turns: { hint: '一回合内三道卦象失败。', text: '你接下来的2次卦象必定成功。获得1点灵气。' },
 };
 
@@ -590,6 +641,7 @@ const recollections = {
   path_time: { text: '时之道途，以及敲钟童的一生。' },
   path_soul: { text: '魂之道途，以及守灯人之子的一生。' },
   path_fortune: { text: '运之道途，以及赌坊弃婴的一生。' },
+  path_body: { text: '体之道途，以及铁丘石奴的一生。' },
   origin_heir: { text: '你可以生为没落世家子：富有、负债、被追杀。' },
   market_memory: { text: '你记得灵石埋在何处。每一世开局多40枚灵石。' },
   rerolls: { text: '每一世一次，重掷一组可选功法。' },
@@ -656,7 +708,7 @@ const pills = {
 const names = {
   Heaven: '天道',
   'your own hand (abandoned)': '你自己（自弃）',
-  Sword: '剑', Blood: '血', Time: '时', Soul: '魂', Fortune: '运', Qi: '气',
+  Sword: '剑', Blood: '血', Time: '时', Soul: '魂', Fortune: '运', Body: '体', Qi: '气',
 };
 
 export const CONTENT_ZH = {

@@ -201,4 +201,30 @@ export const CONFLUENCES = [
     hint: 'Fail three omens in a single turn.', text: 'Your next 2 Omens are certain to succeed. Gain 1 Qi.',
     effect(api) { api.apply(api.p, 'rigged', 2); api.qi(1); },
   },
+  // ---- Body ----
+  {
+    id: 'cf_hammer_anvil', name: 'Hammer Meets Anvil', zh: '锤砧相击', paths: ['body'],
+    seq: ['body+guard', 'body+guard', 'body+attack'],
+    hint: 'Brace twice, then strike from the body.', text: 'Gain 3 Tempering, and deal damage equal to half your Guard to ALL foes.',
+    effect(api) { api.apply(api.p, 'tempering', 3); const g = Math.floor(api.p.guard / 2); if (g > 0) api.attackAll(g, { raw: true }); },
+  },
+  // ---- Body hybrids ----
+  {
+    id: 'cf_bell_blade', name: 'The Bell Rings Beneath the Blade', zh: '钟下剑鸣', paths: ['body', 'sword'],
+    seq: ['body+guard', 'sword+attack'],
+    hint: 'Stand like a bell, then cut.', text: 'Gain 3 Retort for each Edge (at least 3).',
+    effect(api) { api.apply(api.p, 'retort', 3 * Math.max(1, api.edge())); },
+  },
+  {
+    id: 'cf_blood_temper', name: 'Quenched in Blood', zh: '血淬', paths: ['body', 'blood'],
+    seq: ['offering', 'body+attack'],
+    hint: 'Bleed first, then strike with the body.', text: 'Gain Tempering equal to the HP you lost this turn (at most 6).',
+    effect(api) { const t = Math.min(6, api.hpLostTurn()); if (t > 0) api.apply(api.p, 'tempering', t); },
+  },
+  {
+    id: 'cf_mountain_gate', name: 'Guardian of the Mountain Gate', zh: '山门守灵', paths: ['body', 'soul'],
+    seq: ['summon', 'body+guard'],
+    hint: 'Call a spirit, then stand your ground.', text: 'Empower all spirits by 1 and gain 4 Iron Bones.',
+    effect(api) { api.empower(1); api.apply(api.p, 'ironBones', 4); },
+  },
 ];
