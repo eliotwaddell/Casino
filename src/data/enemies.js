@@ -4,6 +4,32 @@
 
 const A = 'attack', D = 'defend', B = 'buff', X = 'debuff', S = 'special';
 
+/**
+ * Summon caps (same idea as the Lamp Warden): a summoner follows `opening` + `pattern`, but its summon move
+ * is swapped for `instead` while `alive` or more of its minions still stand, or once it has already raised
+ * `total` minions this battle. The choice is made when the intent is shown, and minions can only fall
+ * between then and the foe's turn, so the intent the player sees is the move that happens.
+ */
+export const SUMMON_CAPS = {
+  anvil_sage: { move: 'forge', minion: 'living_blade', alive: 2, total: 4, instead: 'hammer' },
+  soul_binder: { move: 'bind', minion: 'bound_soul', alive: 2, total: 3, instead: 'lash' },
+  cartographer: { move: 'plant', minion: 'boundary_stone', alive: 2, total: 3, instead: 'survey' },
+  fate_loom: { move: 'spin', minion: 'fate_thread', alive: 2, total: 6, instead: 'knot' },
+  demon_alchemist: { move: 'brew', minion: 'furnace_imp', alive: 1, total: 3, instead: 'hurl' },
+  ghost_general: { move: 'raise', minion: 'drowned', alive: 2, total: 4, instead: 'halberd' },
+};
+function cappedSummoner(id) {
+  return (api, e) => {
+    const { opening = [], pattern } = ENEMIES[id];
+    const n = e.hist.length;
+    const k = n < opening.length ? opening[n] : pattern[(n - opening.length) % pattern.length];
+    const cap = SUMMON_CAPS[id];
+    if (k !== cap.move) return k;
+    const mine = api.c.enemies.filter((x) => x.id === cap.minion);
+    return mine.filter((x) => x.alive).length >= cap.alive || mine.length >= cap.total ? cap.instead : k;
+  };
+}
+
 export const ENEMIES = {
   // ================= Realm 1 · Kindling =================
   mud_wolf: {
@@ -158,6 +184,7 @@ export const ENEMIES = {
   demon_alchemist: {
     name: 'Demonic Alchemist', zh: '魔丹师', glyph: '魔', hp: [104, 110], elite: true,
     opening: ['brew'], pattern: ['hurl', 'brew', 'hurl', 'hurl'],
+    ai: cappedSummoner('demon_alchemist'),
     moves: { brew: { name: 'Brew Imps', intent: 'summon', summon: 'furnace_imp' }, hurl: { name: 'Hurl Poison Pill', intent: 'attackDebuff', dmg: 9, debuff: { bleed: 3 } } },
   },
   // -- Golden Hearth, second wave: the forge fights back --
@@ -181,6 +208,7 @@ export const ENEMIES = {
     name: 'Smith of the Ninth Anvil', zh: '九砧铸师', glyph: '砧', hp: [94, 100], elite: true,
     lore: 'He forges blades that walk. Kill the smith and the half-made blades cool where they stand.',
     opening: ['forge'], pattern: ['hammer', 'temper', 'forge', 'hammer'],
+    ai: cappedSummoner('anvil_sage'),
     moves: {
       forge: { name: 'Forge a Living Blade', intent: 'summon', summon: 'living_blade' },
       hammer: { name: 'Anvil Blow', intent: A, dmg: 13 },
@@ -251,6 +279,7 @@ export const ENEMIES = {
   ghost_general: {
     name: 'Drowned Ghost General', zh: '溺鬼将军', glyph: '将', hp: [132, 138], elite: true,
     opening: ['raise'], pattern: ['halberd', 'raise', 'halberd', 'drown'],
+    ai: cappedSummoner('ghost_general'),
     moves: {
       raise: { name: 'Raise the Drowned', intent: 'summon', summon: 'drowned' },
       halberd: { name: 'Halberd Sweep', intent: A, dmg: 13 },
@@ -277,6 +306,7 @@ export const ENEMIES = {
     name: 'Soul-Binding Hermit', zh: '缚魂隐者', glyph: '缚', hp: [34, 38], st: { soulbond: 2 },
     lore: 'He keeps the souls of drowned travellers on threads. Kill the souls and he feeds on them; kill him and they go free.',
     opening: ['bind'], pattern: ['lash', 'lash', 'bind'],
+    ai: cappedSummoner('soul_binder'),
     onDeath(api) { for (const o of api.enemies()) if (o.id === 'bound_soul') { o.alive = false; o.hp = 0; api.log({ k: 'death', uid: o.uid }); } api.say('The bound souls are set free.'); },
     moves: { bind: { name: 'Bind a Soul', intent: 'summon', summon: 'bound_soul', guard: 6 }, lash: { name: 'Soul Lash', intent: A, dmg: 8 } },
   },
@@ -502,6 +532,7 @@ export const ENEMIES = {
     name: 'Cartographer of Stolen Lands', zh: '窃地图师', glyph: '图', hp: [256, 266], elite: true, st: { claimed: 6 },
     lore: 'It does not conquer. It surveys, plants a stone, and the land is simply its. Every stone it plants makes it stronger.',
     opening: ['plant'], pattern: ['survey', 'plant', 'annex'],
+    ai: cappedSummoner('cartographer'),
     moves: {
       plant: { name: 'Plant a Boundary Stone', intent: 'summon', summon: 'boundary_stone', guard: 12 },
       survey: { name: 'Survey', intent: 'attackDebuff', dmg: 12, debuff: { exposed: 1 } },
@@ -587,6 +618,7 @@ export const ENEMIES = {
     name: 'Loom of Ten Thousand Threads', zh: '万缕命机', glyph: '机', hp: [330, 340], elite: true, st: { threadbound: 10 },
     lore: 'It weaves fates for a living. Its own fate is in the threads: cut them and it unravels.',
     opening: ['spin'], pattern: ['reel', 'knot', 'spin', 'reel'],
+    ai: cappedSummoner('fate_loom'),
     moves: {
       spin: { name: 'Spin Fate Threads', intent: 'summon', summon: ['fate_thread', 'fate_thread'], guard: 14 },
       reel: { name: 'Reel You In', intent: A, dmg: 32 },
