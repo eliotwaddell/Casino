@@ -160,6 +160,86 @@ export const TIME = [
   },
 ];
 
+// ---- Phase 5: Time archetypes.
+// Timeline (fill it with waiting effects and profit from each one): Seed of Thunder, Ward of Yesterday, Waiting Moon,
+//   Calendar of Ten Thousand Years.
+// Patience (Retain cards and let them ripen): Ripened Moment, Unhurried Heart.
+// Echo: Echoing Hall, Breath Within Breath. Foresight: Foreseen Strike.
+// Splash hook: Spirit of Tomorrow (Soul: a Former Self, and a Delay for Ghost of Tomorrow).
+function foresight(api, n) {
+  const c = api.c;
+  if (!c.draw.length) { c.draw = c.discard.splice(0); api.rng.shuffle(c.draw); }
+  const top = c.draw.slice(-n).reverse();
+  api.choose('Foresight — draw one', top.map((inst) => ({ inst })), src('ti_glimpse'), 'pick');
+}
+
+TIME.push(
+  {
+    id: 'ti_thunder_seed', name: 'Seed of Thunder', zh: '雷种', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'none',
+    vals: { dmg: 8, t: 2 }, text: '[Delay] {t}: deal {dmg} damage to ALL foes.', tags: ['delay'],
+    upgrades: { a: { vals: { dmg: 11 } }, b: { name: 'Quick Thunder', vals: { dmg: 6, t: 1 } } },
+    play(api, { v }) { api.schedule(v.t, `Seed of Thunder (${v.dmg} all)`, src('ti_thunder_seed'), { dmg: v.dmg }); },
+    onDelay(api, d) { api.attackAll(d.dmg); },
+  },
+  {
+    id: 'ti_yesterday_ward', name: 'Ward of Yesterday', zh: '昨日之障', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 5, per: 3 }, text: 'Gain {blk} Guard, +{per} for each effect waiting on your timeline (before cultivation).', tags: ['guard'],
+    upgrades: { a: { vals: { blk: 7, per: 4 } } },
+    play(api, { v }) { api.guard(v.blk + v.per * api.c.timeline.length); },
+  },
+  {
+    id: 'ti_waiting_moon', name: 'Waiting Moon', zh: '候月', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { blk: 3, dmg: 3 }, text: 'Whenever a [Delay] effect happens, gain {blk} Guard and deal {dmg} damage to a random foe.',
+    upgrades: { a: { cost: 0 } },
+    play(api) { api.apply(api.p, 'waitingMoon', 1); },
+  },
+  {
+    id: 'ti_ripened', name: 'Ripened Moment', zh: '熟时', path: P, type: 'attack', rarity: 'uncommon', cost: 3, target: 'none',
+    vals: { dmg: 12 }, retain: true, tags: ['patient'],
+    text: '[Retain]. Deal {dmg} damage to ALL foes. Costs 1 less for each turn this has waited in your hand. Resets when played.',
+    upgrades: { a: { vals: { dmg: 16 } } },
+    onTurnEndInHand(api, { inst }) { inst.costMod = Math.max(-3, (inst.costMod || 0) - 1); },
+    play(api, { v, inst }) { inst.costMod = 0; api.attackAll(v.dmg); },
+  },
+  {
+    id: 'ti_unhurried', name: 'Unhurried Heart', zh: '从容心', path: P, type: 'power', rarity: 'rare', cost: 1, target: 'none', realm: 2,
+    vals: { n: 1 }, text: 'At the end of your turn, [Retain] your {n} costliest card(s) in hand.',
+    upgrades: { a: { vals: { n: 2 } } },
+    play(api, { v }) { api.apply(api.p, 'unhurried', v.n); },
+  },
+  {
+    id: 'ti_echo_hall', name: 'Echoing Hall', zh: '回音廊', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { pct: 50, blk: 3 }, text: 'Your [Echo] copies deal +{pct}% damage, and grant {blk} Guard when played.',
+    upgrades: { a: { cost: 0 } },
+    play(api) { api.apply(api.p, 'echoHall', 1); },
+  },
+  {
+    id: 'ti_breath', name: 'Breath Within Breath', zh: '息中息', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 5, d: 1 }, text: 'Gain {blk} Guard. Draw {d}. [Echo].', echo: true, tags: ['guard'],
+    upgrades: { a: { vals: { blk: 7 } } },
+    play(api, { v }) { api.guard(v.blk); api.draw(v.d); },
+  },
+  {
+    id: 'ti_tomorrow_spirit', name: 'Spirit of Tomorrow', zh: '明日之灵', path: P, type: 'skill', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { p: 1, t: 1 }, text: '[Delay] {t}: [Summon] a Former Self (power {p}).', tags: ['delay'],
+    upgrades: { a: { vals: { p: 2 } } },
+    play(api, { v }) { api.schedule(v.t, 'Spirit of Tomorrow', src('ti_tomorrow_spirit'), { p: v.p }); },
+    onDelay(api, d) { api.summon('former', d.p); },
+  },
+  {
+    id: 'ti_foreseen', name: 'Foreseen Strike', zh: '预见之击', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { dmg: 6, n: 2 }, text: 'Deal {dmg} damage. [Foresight] {n}.',
+    upgrades: { a: { vals: { dmg: 8, n: 3 } } },
+    play(api, { v, target, copy }) { api.attack(target, v.dmg); if (!copy) foresight(api, v.n); },
+  },
+  {
+    id: 'ti_calendar', name: 'Calendar of Ten Thousand Years', zh: '万年历', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 4,
+    vals: { dmg: 4 }, text: 'Whenever you add an effect to your timeline, deal {dmg} damage to ALL foes.',
+    upgrades: { a: { cost: 1 } },
+    play(api, { v }) { api.apply(api.p, 'calendar', v.dmg); },
+  },
+);
+
 // River of Years: implemented with schedule(0) twice per item
 TIME.find((c) => c.id === 'ti_river').play = function (api) {
   const items = api.c.timeline.splice(0);

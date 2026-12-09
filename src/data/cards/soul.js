@@ -1,4 +1,6 @@
 // Soul Path 魂 — Spirits (act at end of your turn), Empower, Sacrifice.
+import { SPIRITS } from '../paths.js';
+
 const P = 'soul';
 const src = (id) => ({ type: 'card', id });
 
@@ -127,3 +129,86 @@ export const SOUL = [
   },
 ];
 void src;
+
+// ---- Phase 5: Soul archetypes.
+// Host (many small spirits): Chorus of Wisps, Spirit Lash, Rekindle.
+// Tall (one great spirit): Raise Bone Serpent, Nurture the Shade, One With the Shade, Hall of Ancestral Tablets.
+// Pyre (Sacrifice): Ashes Remember (+ Rekindle).
+// Splash hooks: Shades Drink Deep (Blood: Bleed), Ancestor's Murmur (Time: Echo).
+const strongest = (api) => api.p.spirits.slice().sort((a, b) => b.power - a.power)[0];
+const weakest = (api) => api.p.spirits.slice().sort((a, b) => a.power - b.power);
+/** one spirit acts out of turn (as Spirit Command does for all) */
+export function actOne(api, sp) {
+  const def = SPIRITS[sp.id];
+  if (!def || !def.act || api.over()) return;
+  api.log({ k: 'spiritact', uid: sp.uid, id: sp.id });
+  def.act(api, sp);
+}
+
+SOUL.push(
+  {
+    id: 'so_bone_serpent', name: 'Raise Bone Serpent', zh: '起骨蛇', path: P, type: 'skill', rarity: 'uncommon', cost: 2, target: 'none',
+    vals: { p: 1 }, text: '[Summon] a Bone Serpent (power {p}). It grows 1 power each time it acts, up to 4 times.', tags: ['summon'],
+    upgrades: { a: { vals: { p: 2 } } },
+    play(api, { v }) { api.summon('serpent', v.p); },
+  },
+  {
+    id: 'so_nurture', name: 'Nurture the Shade', zh: '养魂', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { blk: 4, n: 2 }, text: 'Gain {blk} Guard. [Empower] your strongest spirit by {n}.', tags: ['guard'],
+    upgrades: { a: { vals: { blk: 5, n: 3 } } },
+    play(api, { v }) { api.guard(v.blk); const sp = strongest(api); if (sp) api.empower(v.n, (x) => x === sp); },
+  },
+  {
+    id: 'so_chorus', name: 'Chorus of Wisps', zh: '灵唱', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { dmg: 3 }, text: 'Whenever you [Summon], deal {dmg} damage to a random foe.',
+    upgrades: { a: { cost: 0 } },
+    play(api, { v }) { api.apply(api.p, 'chorus', v.dmg); },
+  },
+  {
+    id: 'so_ashes', name: 'Ashes Remember', zh: '灰烬记', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { blk: 4, per: 3 }, text: 'Whenever you [Sacrifice] a spirit, gain {blk} Guard and deal {per} damage per its power to a random foe.',
+    upgrades: { a: { cost: 0 } },
+    play(api) { api.apply(api.p, 'ashes', 1); },
+  },
+  {
+    id: 'so_rekindle', name: 'Rekindle', zh: '复燃', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { p: 1 }, text: '[Sacrifice] your weakest spirit. [Summon] two Ember Wisps (power {p}).', tags: ['sacrifice', 'summon'],
+    upgrades: { a: { vals: { p: 2 } } },
+    canPlay(api) { return api.spiritCount() > 0; },
+    play(api, { v }) {
+      const sp = weakest(api)[0];
+      if (sp) api.sacrifice(sp);
+      api.summon('wisp', v.p); api.summon('wisp', v.p);
+    },
+  },
+  {
+    id: 'so_spirit_lash', name: 'Spirit Lash', zh: '灵鞭', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { dmg: 5, per: 2 }, text: 'Deal {dmg} damage, +{per} per spirit.',
+    upgrades: { a: { vals: { dmg: 7, per: 3 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg + v.per * api.spiritCount()); },
+  },
+  {
+    id: 'so_one_with', name: 'One With the Shade', zh: '人灵合一', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 3,
+    vals: {}, text: 'At the end of your turn, your strongest spirit acts one extra time.',
+    upgrades: { a: { cost: 1 } },
+    play(api) { api.apply(api.p, 'oneWithShade', 1); },
+  },
+  {
+    id: 'so_shades_drink', name: 'Shades Drink Deep', zh: '影饮', path: P, type: 'attack', rarity: 'uncommon', cost: 1, target: 'enemy',
+    vals: { dmg: 5, b: 1 }, text: 'Deal {dmg} damage. Apply {b} [Bleed] for each spirit you have.',
+    upgrades: { a: { vals: { dmg: 8 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg); const n = api.spiritCount(); if (n) api.apply(target, 'bleed', v.b * n); },
+  },
+  {
+    id: 'so_ancestor_echo', name: 'Ancestor\'s Murmur', zh: '祖音', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { n: 2 }, text: 'Your {n} weakest spirits act. [Echo].', echo: true,
+    upgrades: { a: { vals: { n: 3 } } },
+    play(api, { v }) { for (const sp of weakest(api).slice(0, v.n)) actOne(api, sp); },
+  },
+  {
+    id: 'so_hall', name: 'Hall of Ancestral Tablets', zh: '宗祠', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 5,
+    vals: { n: 1 }, text: 'At the start of your turn, [Empower] your weakest spirit by {n}.',
+    upgrades: { a: { cost: 1 } },
+    play(api, { v }) { api.apply(api.p, 'ancestralHall', v.n); },
+  },
+);
