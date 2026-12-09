@@ -133,8 +133,26 @@ export function genMap(run) {
   if (run.infamy >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'righteous_avenger' }; }
   if (run.renown >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'demon_assassin' }; }
   if (run.age == null) run.age = START_AGE;
-  run.map = { season: 0, seasons, insight: 0, need, opps: [], forced, history: [], pos: null, trib: { done: false }, secrets: runSum(run, 'secrets') || 0 };
+  run.map = { season: 0, seasons, insight: 0, need, opps: [], forced, history: [], pos: null, trib: { done: false, id: null }, secrets: runSum(run, 'secrets') || 0 };
+  run.map.trib.id = pickTribulation(run);
   drawOpps(run);
+}
+
+/**
+ * Which Tribulation ends this realm in this life. Each realm lists every Tribulation that may await it
+ * (REALMS[].tribulations); one is drawn per life and realm from the run seed on its own derived stream, so
+ * the map, combat and loot streams are untouched and a seed (or daily trial) always meets the same one.
+ */
+export function pickTribulation(run, realm = run.realm) {
+  const R = REALMS[realm - 1];
+  const list = R.tribulations && R.tribulations.length ? R.tribulations : [R.tribulation];
+  return list[new Rng(makeRngState(`${run.seed}:trib:${realm}`)).int(list.length)];
+}
+/** The Tribulation awaiting at the top of the current map (older saves without one fall back to the draw). */
+export function tribulationOf(run) {
+  const R = realmDef(run);
+  const id = run.map && run.map.trib && run.map.trib.id;
+  return id && ENEMIES[id] && (R.tribulations || [R.tribulation]).includes(id) ? id : pickTribulation(run);
 }
 
 /** Promise n extra Hidden Realms in this realm's journey: the next Wander opportunities drawn become Hidden Realms
@@ -254,14 +272,13 @@ export function startEncounter(run, kind) {
 }
 
 export function enterTribulation(run) {
-  const R = realmDef(run);
   const prep = tribReadiness(run) || 'withered';
   run.map.trib.active = true;
   run.map.trib.prep = prep;
   if (prep === 'steady') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * 0.15));
   const missing = Math.max(0, run.map.need - run.map.insight);
   const bossMul = prep === 'rushed' ? 1.15 : prep === 'withered' ? 1.15 + 0.15 * missing : 1;
-  startCombat(run, [R.tribulation], 'boss', { prep, bossMul });
+  startCombat(run, [tribulationOf(run)], 'boss', { prep, bossMul });
 }
 
 export function startCombat(run, enemies, kind, extra = {}) {

@@ -14,11 +14,14 @@ for (let i = 0; i < N; i++) {
     if (run.screen === 'combat') {
       const hp0 = run.combat.player.hp, max = run.combat.player.maxHp, kind = run.combatMeta.kind, realm = run.realm;
       botPlayCombat(run.combat);
-      const k = `R${realm} ${kind}`;
-      const a = acc[k] || (acc[k] = { n: 0, loss: 0, turns: 0, deaths: 0 });
-      a.n++; a.loss += (hp0 - Math.max(0, run.combat.player.hp)) / max; a.turns += run.combat.turn; if (run.combat.phase === 'lost') a.deaths++;
+      const keys = [`R${realm} ${kind}`];
+      if (kind === 'boss') keys.push(`R${realm} boss ${run.combatMeta.enemies[0]}`); // each realm has more than one Tribulation
+      for (const k of keys) {
+        const a = acc[k] || (acc[k] = { n: 0, loss: 0, turns: 0, deaths: 0 });
+        a.n++; a.loss += (hp0 - Math.max(0, run.combat.player.hp)) / max; a.turns += run.combat.turn; if (run.combat.phase === 'lost') a.deaths++;
+      }
       R.finishCombat(run);
     } else botRunStep(run, meta);
   }
 }
-for (const k of Object.keys(acc).sort()) { const a = acc[k]; console.log(k.padEnd(10), 'n', String(a.n).padStart(4), 'loss%', (100 * a.loss / a.n).toFixed(0).padStart(4), 'turns', (a.turns / a.n).toFixed(1).padStart(5), 'deaths', a.deaths); }
+for (const k of Object.keys(acc).sort()) { const a = acc[k]; console.log(k.padEnd(k.includes('trib') ? 24 : 10), 'n', String(a.n).padStart(4), 'loss%', (100 * a.loss / a.n).toFixed(0).padStart(4), 'turns', (a.turns / a.n).toFixed(1).padStart(5), 'deaths', a.deaths); }

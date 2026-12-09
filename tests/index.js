@@ -9,3 +9,4 @@ import './i18n.test.js';
 import './cards5.test.js';
 import './body.test.js';
 import './relics3.test.js';
+import './tribulations2.test.js';

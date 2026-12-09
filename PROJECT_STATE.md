@@ -45,10 +45,13 @@ keep Guard; Bulwark attacks hit with Guard) · Neutral 气.
 
 ## Status
 Playable end to end in the browser and live at https://eliotwaddell.github.io/casino/ (GitHub Pages, auto-deploys
-from `main`). 5 paths × 30 cards (+26 neutral), 9 realms + tribulations, Laws/Domains/Dao Seed, ~30 Confluences,
-~72 events, ~51 relics, 16 pills, ~90 foes, meta (Ink, Recollections, Scrutiny 0–9, Codex, Chronicle, achievements,
-titles, daily trial), both endings. Full Simplified Chinese. Procedural music + SFX (off by default). 577 tests green.
-Bot sim: deaths spread across R1–R9, ~3–4% sovereigns, origins within ~±0.5 realm.
+from `main`). 6 paths (Sword, Blood, Time, Soul, Fortune, Body) ~200 cards, 9 realms × 2 tribulations (seeded pick),
+Laws/Domains/Dao Seed, ~35 Confluences, ~72 events, ~75 relics (incl. boss relics), 24 pills, 10 Heavenly Decrees, ~100 foes,
+meta (Ink, Recollections, Scrutiny 0–9, Codex, Chronicle, achievements, titles, daily trial), both endings. Full zh.
+Identity vs. StS: no node map — each realm is a **lifespan journey** (seasons, drawn opportunities that cost time and give
+insight; player chooses when to attempt the tribulation: rushed/ready/steady, forced when lifespan runs out). Cards are
+talismans; turns are Breaths, end turn is Exhale. Run save v2 (v1 maps migrate). 730 tests green.
+Bot sim: deaths spread across R1–R9, ~3–6% sovereigns.
 Dev: `?dev=1` shows the dev panel. Engine bot is importable in-page from `/tools/bot.js` for fast-forward testing.
 
 Next: real-device feedback (iOS Safari can't be emulated here — no WebKit); listen to the audio mix; R5–R6 may now feel
@@ -106,3 +109,9 @@ like the wall; translate dev panel.
   (src/data/decrees.js): up to 3 per life, chosen on the new-life screen once 3 lives are lived; combat hooks like relics,
   run rules via `runMods/runFlag` in run.js; bonus Ink % in the tally; the Daily Trial rolls 1–2 by date (`dailyDecrees`).
   Tests: tests/relics3.test.js.
+- Phase 6 (boss variety): every realm has two Tribulations (`REALMS[].tribulations`); one is drawn per life and realm
+  from the run seed (`pickTribulation`/`tribulationOf` in run.js, stored as `run.map.trib.id`) and named on the map's
+  Tribulation node. The nine alternates' mechanics are foe-owned statuses (smother, flood/ebbTide, jadeLayers, pillHeat,
+  ferryToll, lateFrost, lawOfChange, swallowedDomain, severMark); new engine hook `capHpLoss` (foe HP loss cap). The R9
+  alternate (The Hand That Holds the Shears) leads to the same summit/endings. tools/curve.js splits boss rows per boss.
+  Tests: tests/tribulations2.test.js.

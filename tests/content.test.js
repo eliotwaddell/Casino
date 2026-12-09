@@ -63,7 +63,7 @@ function enemyRealm(id) {
   for (const [i, enc] of ENCOUNTERS.entries()) {
     for (const kind of ['battle', 'elite', 'hard']) for (const grp of enc[kind] || []) if (grp.includes(id)) return i + 1;
   }
-  const R = REALMS.find((r) => r.tribulation === id);
+  const R = REALMS.find((r) => r.tribulation === id || (r.tribulations || []).includes(id));
   return R ? R.n : 1;
 }
 

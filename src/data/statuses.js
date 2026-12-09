@@ -556,4 +556,154 @@ export const STATUSES = {
       api.damage(o, Math.ceil((o.maxHp * s.n) / 100), { raw: true, pierce: true });
     },
   },
+
+  // --- the second tribulation of each realm (one is chosen per life; see REALMS[].tribulations) ---
+  smother: {
+    name: 'Smothering Dark', zh: '掩火', kind: 'buff',
+    desc: (n) => `While it shows Smother, burn bright: wound it for ${n}% of its Max HP in a single turn and the smothering breaks — it is Dazed and loses that action.`,
+    onTurnStart(api, s) { if (!s.owner.isPlayer) s.owner.mem.burnt = 0; },
+    onEnemyHpLost(api, s, { e, n }) {
+      const o = s.owner;
+      if (o.isPlayer || e !== o || !o.alive) return;
+      o.mem.burnt = (o.mem.burnt || 0) + n;
+      if (o.move === 'smother' && !o.st.stunned && api.c.phase === 'player' && o.mem.burnt >= (o.maxHp * s.n) / 100) {
+        api.say('Your spark flares. The smothering dark recoils.');
+        api.stun(o, 1);
+      }
+    },
+  },
+  floodTide: {
+    name: 'Flood Tide', zh: '涨潮', kind: 'buff',
+    desc: (n) => `High water: your Attacks deal it ${n}% less damage. At the end of the round the tide turns to Ebb. (Bank Qi now; spend it at the ebb.)`,
+    mulAttack(api, s, { src, tgt }) { return !s.owner.isPlayer && tgt === s.owner && src && src.isPlayer ? 1 - s.n / 100 : 1; },
+    onRoundEnd(api, s) { invertLaw(s, 'ebbTide'); },
+  },
+  ebbTide: {
+    name: 'Ebb Tide', zh: '退潮', kind: 'buff',
+    desc: (n) => `Low water, its body bared: your Attacks deal it ${n}% more damage. At the end of the round the tide turns to Flood.`,
+    mulAttack(api, s, { src, tgt }) { return !s.owner.isPlayer && tgt === s.owner && src && src.isPlayer ? 1 + s.n / 100 : 1; },
+    onRoundEnd(api, s) { invertLaw(s, 'floodTide'); },
+  },
+  jadeLayers: {
+    name: 'Layers of Jade', zh: '玉层', kind: 'buff',
+    desc: (n) => `${n} layer(s) of flawless jade. Each turn it can lose at most one layer (a quarter of its Max HP); damage past the seam is wasted. Each broken layer changes its stance.`,
+    onTurnStart(api, s) {
+      const e = s.owner;
+      if (e.isPlayer) return;
+      const q = e.maxHp / 4;
+      const k = Math.max(0, Math.ceil(e.hp / q) - 1);
+      e.mem.seam = Math.floor(k * q); // strictly below its HP, so every turn can crack something
+      e.st.jadeLayers = k + 1;
+    },
+    capHpLoss(api, s, { tgt, loss }) {
+      const e = s.owner;
+      if (e.isPlayer || tgt !== e) return loss;
+      const room = Math.max(0, e.hp - (e.mem.seam || 0));
+      if (loss >= room && room > 0) api.say('A layer of jade cracks away. The seam beneath holds for now.');
+      return Math.min(loss, room);
+    },
+  },
+  pillHeat: {
+    name: 'Pill-Fire', zh: '丹火', kind: 'buff',
+    desc: (n) => `Its attacks deal +${n} damage per hit (grows with its realm). Pill-Fire rises by 1 at the end of each round (up to 6). Whenever you Smelt or Consume a card, the fire is starved: −3 (never below 1).`,
+    addAttack(api, s, { src }) { return !s.owner.isPlayer && src === s.owner ? s.n * s.owner.dmgMul : 0; },
+    // rises after it has acted, so the intent you see always carries the heat it will strike with
+    onRoundEnd(api, s) { if (!s.owner.isPlayer && s.owner.alive) s.owner.st.pillHeat = Math.min(6, s.n + 1); },
+    onConsume(api, s) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive || api.c.phase !== 'player') return;
+      e.st.pillHeat = Math.max(1, s.n - 3);
+      api.say('You feed the furnace your own technique. The elixir\'s fire gutters.');
+    },
+  },
+  ferryToll: {
+    name: 'Ferry Toll', zh: '渡资', kind: 'buff',
+    desc: (n) => `At the end of your turn, it collects ${n} damage (grows with its realm) for every card still in your hand. Travel light.`,
+    onTurnEnd(api, s) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive) return;
+      const k = api.c.hand.length;
+      if (!k) return;
+      api.say(`The Ferryman counts ${k} coin(s) in your hand.`);
+      api.damage(api.p, s.n * k, { src: e });
+    },
+  },
+  lateFrost: {
+    name: 'Late Frost', zh: '倒春寒', kind: 'buff',
+    desc: (n) => `Until your Dao Blossoms in this battle, it takes ${n}% less damage from you. When you Blossom, the frost breaks: it loses this and is Exposed for 2 turns.`,
+    mulAttack(api, s, { src, tgt }) { return frostShield(api, s, src, tgt); },
+    mulDamage(api, s, { src, tgt }) { return frostShield(api, s, src, tgt); },
+    onCardPlayed(api, s) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive || !api.c.blossomed) return;
+      delete e.st.lateFrost;
+      api.say('Your Dao blossoms. The late frost cracks and falls away.');
+      api.apply(e, 'exposed', 2, { src: api.p });
+    },
+  },
+  lawOfChange: {
+    name: 'Law of Change', zh: '易律', kind: 'buff',
+    desc: (n) => `Heaven's law is change. Whenever you play a card of the same type as the card you played just before it, it gains ${n} Might until the round ends (at most 5).`,
+    onCardPlayed(api, s, { def }) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive || def.type === 'curse') return;
+      const tp = api.c.turnPlays;
+      const prev = tp[tp.length - 2];
+      if (!prev || prev.tags[0] !== def.type || (e.mem.change || 0) >= 5) return;
+      const add = Math.min(s.n, 5 - (e.mem.change || 0));
+      e.mem.change = (e.mem.change || 0) + add;
+      api.apply(e, 'might', add, { src: e });
+    },
+    onRoundEnd(api, s) { const e = s.owner; if (e.isPlayer || !e.mem.change) return; api.apply(e, 'might', -e.mem.change, { src: e }); e.mem.change = 0; },
+  },
+  swallowedDomain: {
+    name: 'Swallowed World', zh: '吞界', kind: 'buff',
+    desc: (n) => `Your Domain is in its belly and does nothing. While it holds it, it digests: +2 Might at the end of each round. Wound it for ${n}% of its Max HP to cut your Domain free.`,
+    onRoundEnd(api, s) { if (!s.owner.isPlayer && s.owner.alive) api.apply(s.owner, 'might', 2, { src: s.owner }); },
+    onEnemyHpLost(api, s, { e, n }) {
+      const o = s.owner;
+      if (o.isPlayer || e !== o || !o.alive) return;
+      o.mem.cut = (o.mem.cut || 0) + n;
+      if (o.mem.cut >= (o.maxHp * s.n) / 100) disgorge(api, o);
+    },
+  },
+  severMark: {
+    name: 'Shears of Heaven', zh: '天剪', kind: 'buff',
+    desc: (n) => `At the start of your turn she marks a technique in your hand: it costs 1 less. Play it and you cut her own thread — she loses ${n}% of her Max HP. Leave it in hand and she severs it from you for the rest of the battle.`,
+    onAfterDraw(api, s) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive) return;
+      const pool = api.c.hand.filter((x) => !instFlag(x, 'unplayable') && CARD_TYPES[x.id] !== 'curse' && instCost(x) - 1 <= api.p.qi);
+      e.mem.mark = pool.length ? api.rng.pick(pool).cuid : null;
+      if (e.mem.mark) api.say('The Shears mark one of your techniques.');
+    },
+    modCost(api, s, inst, cost) { return !s.owner.isPlayer && s.owner.mem.mark === inst.cuid ? Math.max(0, cost - 1) : cost; },
+    onCardPlayed(api, s, { inst }) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive || !inst || e.mem.mark !== inst.cuid) return;
+      e.mem.mark = null;
+      api.say('You play the marked technique and cut her thread instead.');
+      api.damage(e, Math.ceil((e.maxHp * s.n) / 100), { raw: true, pierce: true });
+    },
+    onTurnEnd(api, s) {
+      const e = s.owner;
+      if (e.isPlayer || !e.alive || !e.mem.mark) return;
+      const inst = api.c.hand.find((x) => x.cuid === e.mem.mark);
+      e.mem.mark = null;
+      if (inst) { api.exhaustCard(inst); api.say('The Shears close. A technique is severed from you for this battle.'); }
+    },
+  },
 };
+
+function frostShield(api, s, src, tgt) {
+  if (s.owner.isPlayer || tgt !== s.owner || !src || !src.isPlayer || api.c.blossomed) return 1;
+  return 1 - s.n / 100;
+}
+/** the World-Swallowing Maw gives back the Domain it swallowed (cut free, or on its death) */
+export function disgorge(api, o) {
+  if (!o.st.swallowedDomain && !o.mem.domain) return;
+  delete o.st.swallowedDomain;
+  if (o.mem.domain) { api.c.domain = o.mem.domain; api.say('Your Domain is cut free and unfurls again.'); }
+  o.mem.domain = null;
+  o.mem.cut = 0;
+}

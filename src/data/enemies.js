@@ -1,3 +1,5 @@
+import { disgorge } from './statuses.js';
+
 // Foes. Numbers are written at Realm-1 scale; the realm's hpMul/dmgMul scale them.
 // moves: { key: { name, intent, dmg, hits, guard, st(self), stAll(all foes), debuff(player), heal, add:{id,n,to}, summon, fn, w, once } }
 // pattern (cycle) | opening + pattern | ai(api, e, rng) | weighted random by w.
@@ -75,6 +77,17 @@ export const ENEMIES = {
     },
   },
 
+  trib_night: {
+    name: 'The Night That Smothers Sparks', zh: '掩火长夜', glyph: '夜', hp: 100, boss: true, st: { smother: 15 },
+    title: 'First Tribulation', lore: 'A spark was struck where none was written. Heaven does not strike back; it simply lets the dark close in. Burn brightest when it leans in to smother you.',
+    pattern: ['creep', 'gather', 'smother'],
+    moves: {
+      creep: { name: 'Creeping Dark', intent: 'attackDebuff', dmg: 7, debuff: { frail: 1 } },
+      gather: { name: 'Gather the Night', intent: 'defendBuff', guard: 9, st: { might: 1 } },
+      smother: { name: 'Smother', intent: A, dmg: 17 },
+    },
+  },
+
   // ================= Realm 2 · Flowing Vein =================
   river_serpent: {
     name: 'Reed River Serpent', zh: '苇河蛇', glyph: '蛇', hp: [28, 32],
@@ -117,6 +130,18 @@ export const ENEMIES = {
     },
   },
 
+  trib_tide: {
+    name: 'The Moon-Drawn Tide', zh: '牵月潮', glyph: '潮', hp: 95, boss: true, st: { floodTide: 50 },
+    title: 'Second Tribulation', lore: 'Your Qi flows like water, so Heaven sends water: a tide pulled by a moon that is not in the sky. At flood it cannot be hurt; at ebb it is laid bare. Carry your Qi across the turning.',
+    pattern: ['swell', 'crash', 'undertow', 'breaker'],
+    moves: {
+      swell: { name: 'Swell', intent: 'defendBuff', guard: 12, st: { might: 1 } },
+      crash: { name: 'Crashing Wave', intent: A, dmg: 10 },
+      undertow: { name: 'Undertow', intent: 'attackDebuff', dmg: 7, debuff: { sapped: 1 } },
+      breaker: { name: 'Breakers', intent: A, dmg: 4, hits: 3 },
+    },
+  },
+
   // ================= Realm 3 · Jade Bone =================
   stone_ape: {
     name: 'Stone-Fist Ape', zh: '石拳猿', glyph: '猿', hp: [38, 42],
@@ -155,6 +180,25 @@ export const ENEMIES = {
       quake: { name: 'Quake', intent: 'attackDebuff', dmg: 7, debuff: { frail: 2 } },
       lift: { name: 'Lift the Mountain', intent: B, st: { might: 3 } },
       crush: { name: 'Mountain Falls', intent: A, dmg: 17 },
+    },
+  },
+
+  trib_effigy: {
+    name: 'The Flawless Jade Effigy', zh: '无瑕玉像', glyph: '像', hp: 115, boss: true, st: { jadeLayers: 4 },
+    title: 'Third Tribulation', lore: 'Heaven carves your likeness in jade without a single flaw and asks which of you is real. It breaks only one layer at a time, and each layer hides a harder stance.',
+    // four stances, one per layer of jade; the stance is chosen when the intent is shown
+    ai(api, e) {
+      const layers = Math.max(1, Math.min(4, Math.ceil(e.hp / (e.maxHp / 4))));
+      const seq = { 4: ['gleam', 'strike'], 3: ['shard', 'strike'], 2: ['splinter', 'shard'], 1: ['core', 'gleam'] }[layers];
+      if (e.mem.layer !== layers) { e.mem.layer = layers; e.mem.stanceAt = e.hist.length; }
+      return seq[(e.hist.length - e.mem.stanceAt) % seq.length];
+    },
+    moves: {
+      gleam: { name: 'Flawless Gleam', intent: 'defendBuff', guard: 12, st: { might: 1 } },
+      strike: { name: 'Jade Palm', intent: A, dmg: 9 },
+      shard: { name: 'Shards of Self', intent: A, dmg: 4, hits: 3 },
+      splinter: { name: 'Splinter', intent: 'attackDebuff', dmg: 8, debuff: { frail: 2 } },
+      core: { name: 'Heart of Jade', intent: A, dmg: 16 },
     },
   },
 
@@ -246,6 +290,18 @@ export const ENEMIES = {
       stoke: { name: 'Stoke the Heart-Fire', intent: 'defendBuff', guard: 16, st: { might: 2 } },
       blaze: { name: 'Blaze', intent: A, dmg: 5, hits: 2 },
       smelt: { name: 'Smelt the Unworthy', intent: 'attackDebuff', dmg: 10, add: { id: 'curse_fated', n: 2, to: 'draw' } },
+    },
+  },
+
+  trib_elixir: {
+    name: 'The Nine-Turn Golden Elixir', zh: '九转金丹', glyph: '金', hp: 200, boss: true, st: { pillHeat: 1 },
+    title: 'Fourth Tribulation', lore: 'You made your body a furnace, so Heaven makes you the pill. Its fire climbs every turn; only what you are willing to smelt away can starve it.',
+    pattern: ['turn', 'pour', 'press', 'temper'],
+    moves: {
+      turn: { name: 'Turn the Pill', intent: 'defendBuff', guard: 16, st: { might: 1 } },
+      pour: { name: 'Pour Molten Gold', intent: A, dmg: 3, hits: 2 },
+      press: { name: 'Press in the Mould', intent: 'attackDebuff', dmg: 7, debuff: { frail: 1 } },
+      temper: { name: 'Golden Temper', intent: A, dmg: 12 },
     },
   },
 
@@ -347,6 +403,18 @@ export const ENEMIES = {
     },
   },
 
+  trib_ferryman: {
+    name: 'Ferryman of the Lamp-Lit River', zh: '灯河渡者', glyph: '渡', hp: 240, boss: true, st: { ferryToll: 1 },
+    title: 'Fifth Tribulation', lore: 'A lit soul must cross the river of lamps, and the ferryman charges for every burden you carry aboard. Empty your hands before he counts them.',
+    pattern: ['pole', 'coin', 'oar', 'crossing'],
+    moves: {
+      pole: { name: 'Punt Pole', intent: A, dmg: 12 },
+      coin: { name: 'Coin for the Crossing', intent: X, guard: 12, add: { id: 'curse_doubt', n: 1, to: 'hand' } },
+      oar: { name: 'Oar Sweep', intent: A, dmg: 5, hits: 3 },
+      crossing: { name: 'The Far Shore', intent: 'attackDebuff', dmg: 15, debuff: { frail: 1 } },
+    },
+  },
+
   // ================= Realm 6 · Dao Seed =================
   heart_demon: {
     name: 'Manifested Heart Demon', zh: '显化心魔', glyph: '魔', hp: [46, 50],
@@ -409,6 +477,17 @@ export const ENEMIES = {
       mirror: { name: 'Mirror Your Strength', intent: B, fn(api, e) { const m = api.p.st.might || 0; if (m > 0) api.apply(e, 'might', m, { src: e }); api.guard(14, e); } },
       strike: { name: 'Your Own Technique', intent: A, dmg: 7, hits: 2 },
       doubt: { name: 'Seed of Doubt', intent: 'attackDebuff', dmg: 10, add: { id: 'curse_demon', n: 2, to: 'draw' } },
+    },
+  },
+
+  trib_frost: {
+    name: 'The Frost Before Flowering', zh: '倒春寒', glyph: '寒', hp: 265, boss: true, st: { lateFrost: 40 },
+    title: 'Sixth Tribulation', lore: 'A seed that has taken root fears one thing: a frost that comes after spring. Until your Dao flowers, the cold will not yield to you.',
+    pattern: ['rime', 'nip', 'wither', 'nip'],
+    moves: {
+      rime: { name: 'Rime', intent: X, guard: 14, debuff: { frail: 2, sapped: 1 }, st: { might: 1 } },
+      nip: { name: 'Frost-Nip', intent: A, dmg: 7, hits: 2 },
+      wither: { name: 'Wither the Bud', intent: A, dmg: 17 },
     },
   },
 
@@ -475,6 +554,18 @@ export const ENEMIES = {
   arbiter_shade: {
     name: 'Arbiter\'s Shade', zh: '判影', glyph: '阴', hp: [50, 54], minion: true,
     moves: { echo: { name: 'Echo Verdict', intent: A, dmg: 7 } },
+  },
+
+  trib_statute: {
+    name: 'The Ever-Turning Statute', zh: '流转天条', glyph: '条', hp: 290, boss: true, st: { lawOfChange: 1 },
+    title: 'Seventh Tribulation', lore: 'You carry one law. Heaven answers with the oldest law of all: that nothing stays. It turns through the four seasons and punishes anyone who repeats themselves.',
+    pattern: ['spring', 'summer', 'autumn', 'winter'],
+    moves: {
+      spring: { name: 'Spring Renews', intent: 'defendBuff', guard: 20, heal: 10, st: { might: 1 } },
+      summer: { name: 'Summer Blaze', intent: A, dmg: 19 },
+      autumn: { name: 'Autumn Reaping', intent: 'attackDebuff', dmg: 8, hits: 2, debuff: { frail: 1 } },
+      winter: { name: 'Winter Stillness', intent: 'attackDebuff', dmg: 12, debuff: { sapped: 2 } },
+    },
   },
 
   // ================= Realm 8 · Domain Lord =================
@@ -552,6 +643,33 @@ export const ENEMIES = {
       rain: { name: 'Rain of Stars', intent: A, dmg: 3, hits: 5 },
       press: { name: 'Pressing Heaven', intent: 'attackDebuff', dmg: 12, debuff: { frail: 2, sapped: 1 } },
       fall: { name: 'The Sky Falls', intent: A, dmg: 34 },
+    },
+  },
+
+  trib_maw: {
+    name: 'The World-Swallowing Maw', zh: '吞界巨口', glyph: '吞', hp: 300, boss: true,
+    title: 'Eighth Tribulation', lore: 'You wrote a small world of your own. Heaven does not crush it; it swallows it whole and grows fat on it. Cut it open and take your world back.',
+    // never swallows twice: while it still holds your Domain, the swallow is replaced by a gnash
+    ai(api, e) {
+      const k = ['inhale', 'grind', 'digest', 'crush'][e.hist.length % 4];
+      return k === 'inhale' && e.st.swallowedDomain ? 'gnash' : k;
+    },
+    onDeath(api, e) { disgorge(api, e); },
+    moves: {
+      inhale: {
+        name: 'Swallow Your World', intent: 'attackDebuff', dmg: 10,
+        fn(api, e) {
+          if (!api.c.domain || e.st.swallowedDomain) return;
+          e.mem.domain = api.c.domain; e.mem.cut = 0;
+          api.c.domain = null;
+          api.apply(e, 'swallowedDomain', 20, { src: e });
+          api.say('The Maw swallows your Domain whole.');
+        },
+      },
+      gnash: { name: 'Gnash', intent: A, dmg: 6, hits: 3 },
+      grind: { name: 'Grinding Teeth', intent: A, dmg: 3, hits: 4 },
+      digest: { name: 'Digest', intent: 'defendBuff', guard: 24, st: { might: 2 } },
+      crush: { name: 'Close the Jaws', intent: A, dmg: 26 },
     },
   },
 
@@ -651,6 +769,26 @@ export const ENEMIES = {
       correct: { name: 'Correction', intent: 'attackDebuff', dmg: 14, debuff: { sapped: 2, frail: 2 }, add: { id: 'curse_fated', n: 2, to: 'draw' } },
       rewrite: { name: 'Rewrite', intent: S, summon: ['scribe_hand', 'ledger_guard'], st: { might: 2 } },
       close: { name: 'Close the Book', intent: A, dmg: 44 },
+    },
+  },
+
+  trib_shears: {
+    name: 'The Hand That Holds the Shears', zh: '执剪者', glyph: '剪', hp: 540, boss: true, st: { severMark: 3, ward: 2 },
+    title: 'Ninth Tribulation', lore: 'Before you, another held a blank page. Heaven did not erase her; it handed her its shears and made her its Severer. She has cut every thread that reached this summit. Past her lies the summit — to sit upon, or to tear.',
+    // four phases as her thread runs out: Measure, Unravel, Open the Shears, Last Cut
+    ai(api, e) {
+      const f = e.hp / e.maxHp;
+      const phase = f > 0.75 ? 1 : f > 0.5 ? 2 : f > 0.25 ? 3 : 4;
+      const seq = { 1: ['measure', 'snip'], 2: ['snip', 'unravel'], 3: ['open', 'cut'], 4: ['snip', 'cut'] }[phase];
+      if (e.mem.phase !== phase) { e.mem.phase = phase; e.mem.phaseAt = e.hist.length; }
+      return seq[(e.hist.length - e.mem.phaseAt) % seq.length];
+    },
+    moves: {
+      measure: { name: 'Measure Your Thread', intent: 'defendBuff', guard: 26, st: { might: 3 } },
+      snip: { name: 'Snip', intent: A, dmg: 13, hits: 3 },
+      unravel: { name: 'Unravel', intent: 'attackDebuff', dmg: 16, debuff: { sapped: 2, frail: 2 } },
+      open: { name: 'Open the Shears', intent: 'defendBuff', guard: 22, st: { might: 3 } },
+      cut: { name: 'The Last Cut', intent: A, dmg: 56 },
     },
   },
 

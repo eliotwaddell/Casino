@@ -139,7 +139,8 @@ test('journey: opportunities cost seasons and give insight; the tribulation open
   assert.ok(R.chooseNode(run, 'trib', 0));
   assert.equal(run.combatMeta.kind, 'boss');
   assert.equal(run.combatMeta.prep, 'withered');
-  assert.equal(run.combat.enemies[0].id, REALMS[0].tribulation);
+  assert.equal(run.combat.enemies[0].id, R.tribulationOf(run));
+  assert.ok(REALMS[0].tribulations.includes(run.combat.enemies[0].id));
 });
 
 test('rushed tribulations are tougher; steady ones heal you first', () => {

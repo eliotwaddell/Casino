@@ -47,7 +47,7 @@ registerScreen('map', (root) => {
   const run = App.run;
   setMood('calm');
   setRealm(run.realm);
-  const Rm = REALMS[run.realm - 1];
+  const Rm = { ...REALMS[run.realm - 1], tribulation: R.tribulationOf(run) }; // this life's Tribulation, foreshadowed on the map
   const m = run.map;
   const head = h('div.map-head', null,
     h('div.realm-title', null, h('span.big-glyph.zh-seal', null, Rm.glyph), icon(realmArt(Rm.id), 'big-emblem num-seal'), h('div', null, h('h2', null, `${tn(Rm)} `, h('span.zh', null, tz(Rm))), h('p.lore', null, ct('realms', Rm.id, 'lore', Rm.lore)))),
