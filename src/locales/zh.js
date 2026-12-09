@@ -305,4 +305,14 @@ export const ZH = {
   'Attempt Breakthrough': '尝试突破', 'Deal with what blocks your path first.': '先解决拦路之事。',
   'Gather {n} more insight before you can face the tribulation.': '还需{n}点感悟，方可渡劫。',
   'Your path is blocked': '去路被阻', 'This season, you may…': '这一季，你可以……', 'Your years here are spent': '此境岁月已尽',
+  // Heavenly Decrees, boss treasures, rest
+  'boss': '劫宝',
+  'Heavenly Decrees': '天命诏',
+  'Heavenly Decrees are offered once you have lived {n} lives.': '历经{n}世之后，天道才会颁下天命诏。',
+  'Optional. Accept up to {n} of Heaven\'s terms: each bends a rule of the coming life and writes bonus Ink onto the Page.': '可选。至多接下{n}道天命：每道都会改写来世的一条规矩，并在页上多添墨。',
+  'Actions left here: {n}': '此处尚可行动：{n}',
+  'Sealed by the Shackle of the Ordinance': '已被天锁封住',
+  'The Tribulation leaves treasures behind — take one': '天劫过后留下几件宝物——取其一',
+  'A boss treasure claimed': '已取劫宝',
+  'Swallow it while standing on the map.': '站在地图上时服用。',
 };

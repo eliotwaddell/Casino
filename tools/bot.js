@@ -129,6 +129,7 @@ export function botRunStep(run, meta) {
     case 'reward': {
       const rw = run.reward;
       if (rw.relic && !rw.relicTaken) R.takeRewardRelic(run);
+      if (rw.bossRelics && !rw.bossTaken) R.takeBossRelic(run, rw.bossRelics[0]);
       if (rw.pill && !rw.pillTaken) R.takeRewardPill(run);
       if (!rw.cardTaken && rw.cards.length) {
         const best = rw.cards.slice().sort((a, b) => cardValue(run, b) - cardValue(run, a))[0];
@@ -163,9 +164,11 @@ export function botRunStep(run, meta) {
     }
     case 'rest': {
       if (run.rest.done) { R.leaveRest(run); return true; }
-      if (run.hp < run.maxHp * 0.6) R.restAction(run, 'heal');
-      else if (R.promptCandidates(run, 'refine').length) R.restAction(run, 'refine');
-      else R.restAction(run, 'contemplate');
+      // each action may be refused (already taken at this site, or Recuperate sealed by a treasure); fall through
+      if (run.hp < run.maxHp * 0.6 && R.restAction(run, 'heal')) return true;
+      if (R.promptCandidates(run, 'refine').length && R.restAction(run, 'refine')) return true;
+      if (R.restAction(run, 'contemplate')) return true;
+      R.leaveRest(run);
       return true;
     }
     case 'breakthrough': {

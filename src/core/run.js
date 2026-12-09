@@ -1,6 +1,7 @@
 // Run (one life) flow. The run is plain JSON. Every exported action mutates the run; the UI saves afterwards.
 import {
   CARDS, CARD_LIST, RELICS, REALMS, PILLS, PILL_LIST, PILL_TIER_REALM, ENCOUNTERS, ENEMIES, ORIGINS, CONSTITUTIONS, LAWS, DOMAINS, PATHS, EVENTS, CONFLUENCES,
+  DECREES, DECREE_MAX,
 } from '../data/index.js';
 import { Rng, makeRngState, newSeed } from './rng.js';
 import { createCombat, combatResult } from './combat.js';
@@ -13,12 +14,40 @@ export function rng(run, stream) { return new Rng(run.rng[stream]); }
 export function stoneFactor(run) { return 1 + 0.35 * (run.realm - 1); }
 export function realmDef(run) { return REALMS[run.realm - 1]; }
 
+// ---------------------------------------------------------------- run-level rules from treasures and Decrees
+/** The `run` blocks of every treasure and Heavenly Decree the life carries. */
+export function runMods(run) {
+  const out = [];
+  for (const id of run.relics) { const x = RELICS[id] && RELICS[id].run; if (x) out.push(x); }
+  for (const id of run.decrees || []) { const x = DECREES[id] && DECREES[id].run; if (x) out.push(x); }
+  return out;
+}
+/** true when any treasure/Decree sets `key` */
+export function runFlag(run, key) { return runMods(run).some((m) => m[key]); }
+/** product of every numeric `key` (multipliers) */
+function runMul(run, key) { let m = 1; for (const x of runMods(run)) if (typeof x[key] === 'number') m *= x[key]; return m; }
+/** sum of every numeric `key` */
+function runSum(run, key) { let n = 0; for (const x of runMods(run)) if (typeof x[key] === 'number') n += x[key]; return n; }
+export function hasDecree(run, id) { return !!(run.decrees && run.decrees.includes(id)); }
+/** per-life treasure memory (counters shown on chips) */
+export function memAdd(run, key, d) { const m = run.relicMem || (run.relicMem = {}); m[key] = (m[key] || 0) + d; return m[key]; }
+/** Call a run-level treasure hook (onNode, onLeaveMarket, onRecuperate, afterCombat, onGain). Returns joined strings. */
+function relicRunHook(run, hook, ...args) {
+  let out = '';
+  for (const id of run.relics.slice()) {
+    const f = RELICS[id] && RELICS[id].run && RELICS[id].run[hook];
+    if (typeof f === 'function') { const r = f(run, RUN_HELPERS, ...args); if (typeof r === 'string') out += r; }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- creation
 export function newRun(meta, o = {}) {
   const seed = o.seed || newSeed();
   const run = {
     v: RUN_VERSION, seed, daily: o.daily || null, created: Date.now(),
     origin: o.origin || 'orphan', constitution: o.constitution || 'common_root', scrutiny: o.scrutiny || 0,
+    decrees: [...new Set(o.decrees || [])].filter((id) => DECREES[id]).slice(0, DECREE_MAX), relicMem: {},
     lifeNo: (meta.lives || 0) + 1, livesBefore: meta.lives || 0,
     hp: 0, maxHp: 0, stones: 0, gaze: 0, renown: 0, infamy: 0,
     deck: [], relics: [], realm: 1, map: null, screen: 'map',
@@ -35,20 +64,23 @@ export function newRun(meta, o = {}) {
   const O = ORIGINS[run.origin];
   const C = CONSTITUTIONS[run.constitution];
   run.maxHp = O.hp + ((C.run && C.run.maxHp) || 0) + (C.run && C.run.maxHpPerLife ? Math.min(40, C.run.maxHpPerLife * run.livesBefore) : 0);
+  if (runMul(run, 'maxHpMul') !== 1) run.maxHp = Math.max(1, Math.round(run.maxHp * runMul(run, 'maxHpMul')));
   run.hp = run.maxHp;
-  run.stones = O.stones + (run.recall.market_memory ? 40 : 0);
+  run.stones = runFlag(run, 'noStartStones') ? 0 : O.stones + (run.recall.market_memory ? 40 : 0);
   for (const id of O.deck) addCardToDeck(run, id);
   if (O.relic) run.relics.push(O.relic);
   if (O.path) run.paths[O.path] = 3;
   const mods = scrutinyMods(run.scrutiny);
   if (mods.startCurse) addCardToDeck(run, 'curse_demon');
   if (mods.startGaze) run.gaze = mods.startGaze;
+  if (runSum(run, 'startGaze')) run.gaze = clampGaze(run.gaze + runSum(run, 'startGaze'));
   if (run.recall.heirloom) {
     const pool = Object.entries(RELICS).filter(([id, r]) => r.rarity === 'common' && !run.relics.includes(id)).map(([id]) => id);
     run.relics.push(rng(run, 'loot').pick(pool));
   }
   if (run.recall.rerolls) run.rerolls = 1;
   chronicle(run, `Life ${run.lifeNo} begins: ${O.name}.`);
+  for (const id of run.decrees) chronicle(run, `Accepted the ${DECREES[id].name}.`);
   genMap(run);
   run.screen = o.remembered && run.recall.remembered_technique ? 'remember' : 'map';
   if (run.screen === 'remember') run.rememberOptions = o.remembered;
@@ -58,6 +90,7 @@ export function newRun(meta, o = {}) {
 export function chronicle(run, text) { run.chronicle.push({ realm: run.realm, text }); if (run.chronicle.length > 80) run.chronicle.shift(); }
 
 export function addCardToDeck(run, id, up = null) {
+  if (!up && CARDS[id].upgrades && CARDS[id].path !== 'curse' && run.relics && runFlag(run, 'refineGains')) up = 'a';
   const inst = { uid: run.uidc++, id, up };
   run.deck.push(inst);
   const p = CARDS[id].path;
@@ -100,16 +133,27 @@ export function genMap(run) {
   if (run.infamy >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'righteous_avenger' }; }
   if (run.renown >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'demon_assassin' }; }
   if (run.age == null) run.age = START_AGE;
-  run.map = { season: 0, seasons, insight: 0, need, opps: [], forced, history: [], pos: null, trib: { done: false } };
+  run.map = { season: 0, seasons, insight: 0, need, opps: [], forced, history: [], pos: null, trib: { done: false }, secrets: runSum(run, 'secrets') || 0 };
   drawOpps(run);
 }
 
-function drawOpps(run) {
+/** Promise n extra Hidden Realms in this realm's journey: the next Wander opportunities drawn become Hidden Realms
+ * (one on offer right now is converted at once). */
+export function addSecrets(run, n) {
+  if (!run.map || !run.map.opps) return 0;
+  const m = run.map;
+  m.secrets = (m.secrets || 0) + n;
+  for (const o of m.opps) if (m.secrets > 0 && o.type === 'event' && !o.used && run.realm >= 1) { o.type = 'secret'; m.secrets--; }
+  return n;
+}
+
+export function drawOpps(run) {
   const m = run.map;
   const r = rng(run, 'map');
   const fk = Object.keys(m.forced).find((k) => +k <= m.season && !m.forced[k].done);
   if (fk != null && m.season < m.seasons) { const f = m.forced[fk]; m.opps = [{ type: f.type, i: 0, hunter: f.hunter, forced: fk }]; return; }
   const n = run.realm >= 5 ? 4 : 3;
+  const noRest = runFlag(run, 'noRest');
   const types = [];
   if (run.realm === 1 && m.season === 0) types.push('battle', 'battle');
   else {
@@ -118,6 +162,7 @@ function drawOpps(run) {
         if (k === 'elite' && m.season === 0) return 0;
         if (k === 'secret' && run.realm < 2) return 0;
         if (k === 'rest' && m.seasons - m.season < 2) return 0;
+        if (k === 'rest' && noRest) return 0;
         const same = types.filter((x) => x === k).length;
         if (same >= (k === 'battle' ? 2 : 1)) return 0;
         return NODE_W[k];
@@ -125,7 +170,10 @@ function drawOpps(run) {
       types.push(t);
     }
     // once you near readiness, a quiet place to prepare is always on offer
-    if (m.insight >= m.need - 2 && m.seasons - m.season >= 2 && !types.includes('rest')) types[types.length - 1] = 'rest';
+    if (noRest) { if (m.insight >= m.need - 2 && !types.includes('market')) types[types.length - 1] = 'market'; }
+    else if (m.insight >= m.need - 2 && m.seasons - m.season >= 2 && !types.includes('rest')) types[types.length - 1] = 'rest';
+    // promised Hidden Realms (Wanderer's Map) replace Wander opportunities
+    for (let k = 0; k < types.length && m.secrets > 0; k++) if (types[k] === 'event') { types[k] = 'secret'; m.secrets--; }
   }
   m.opps = types.map((type, i) => ({ type, i }));
 }
@@ -172,6 +220,7 @@ export function chooseNode(run, li, i) {
     drawOpps(run);
   } else node.used = true;
   const go = { type: node.type, hunter: node.hunter };
+  relicRunHook(run, 'onNode', go);
   if (forced) { forced.done = true; forced.then = go; startEvent(run, forced.event); return true; }
   enterNode(run, go);
   return true;
@@ -223,12 +272,14 @@ export function startCombat(run, enemies, kind, extra = {}) {
   if (kind === 'elite') hpMul *= mods.eliteMul * (RD.eliteHp || 1);
   if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300) * (RD.bossHp || 1) * (extra.bossMul || 1); }
   else hpMul *= (1 + run.gaze / 700) * (RD.foeHp || 1);
+  hpMul *= runMul(run, 'foeHpMul');
   const C = CONSTITUTIONS[run.constitution];
   const c = createCombat({
     deck: run.deck, hp: run.hp, maxHp: run.maxHp, realm: run.realm, relics: run.relics, law: run.law,
     domain: run.domain, constitution: run.constitution, daoSeed: run.daoSeed, gaze: run.gaze,
     lives: run.livesBefore, scrutiny: run.scrutiny, enemies, kind, rng: run.rng.combat.slice(), hpMul, dmgMul, pills: run.pills || [],
-    flags: { stones: run.stones, insightNeeded: run.recall.deeper_insight ? 5 : 7, kills: run.stats.kills, spiritMaxBonus: 0 },
+    decrees: run.decrees || [], relicMem: run.relicMem || {},
+    flags: { stones: run.stones, insightNeeded: run.recall.deeper_insight ? 5 : 7, kills: run.stats.kills, spiritMaxBonus: 0, mainPath: mainPath(run) },
   });
   void C;
   if (kind === 'boss' && run.gaze >= 60) {
@@ -257,6 +308,7 @@ export function finishCombat(run) {
   for (const id of res.confFound) if (!run.confFound.includes(id)) { run.confFound.push(id); chronicle(run, `Discovered the Confluence "${CONFLUENCES.find((x) => x.id === id).name}".`); }
   run.newConfs = res.confFound;
   run.pills = res.pills;
+  run.relicMem = res.relicMem || run.relicMem || {};
   run.lastCombat = { stats: res.stats, enemies: run.combatMeta.enemies, kind, turns: res.stats.turns };
   if (!res.won) {
     run.hp = 0;
@@ -271,11 +323,12 @@ export function finishCombat(run) {
   run.stats.kills += killed;
   if (kind === 'elite') run.stats.elites++;
   if (run.combatMeta.enemies.some((id) => ENEMIES[id].rival)) { run.stats.killedRival++; run.flags.rivalDefeated = (run.flags.rivalDefeated || 0) + 1; chronicle(run, 'You defeated Bai Zhaoyang, the Ledger\'s chosen.'); run.gaze = clampGaze(run.gaze + 6); }
-  // after-combat healing relics
-  for (const id of run.relics) {
-    const h = RELICS[id] && RELICS[id].run && RELICS[id].run.afterCombatHeal;
+  // after-combat healing treasures and Decrees
+  for (const m of runMods(run)) {
+    const h = m.afterCombatHeal;
     if (h) run.hp = Math.min(run.maxHp, run.hp + Math.round(h * realmDef(run).potency * scrutinyMods(run.scrutiny).healMul));
   }
+  relicRunHook(run, 'afterCombat', { killed, kind });
   const after = run.combatMeta.after;
   run.combat = null;
   if (kind === 'boss') {
@@ -289,9 +342,7 @@ export function clampGaze(g) { return Math.max(0, Math.min(100, g)); }
 
 // ---------------------------------------------------------------- rewards
 function relicStoneMul(run) {
-  let m = 1;
-  for (const id of run.relics) { const r = RELICS[id] && RELICS[id].run; if (r && r.stoneMul) m *= r.stoneMul; }
-  return m * scrutinyMods(run.scrutiny).stoneMul;
+  return runMul(run, 'stoneMul') * scrutinyMods(run.scrutiny).stoneMul;
 }
 
 export function makeReward(run, kind, after = {}) {
@@ -305,6 +356,11 @@ export function makeReward(run, kind, after = {}) {
   if (after.stones) { extra = Math.round(after.stones * f); run.stones += extra; }
   if (after.purge) { run.deck = run.deck.filter((c) => CARDS[c.id].path !== 'curse'); chronicle(run, 'Purged your afflictions.'); }
   const rw = { kind, stones: stones + extra, cards: rollCardChoices(run, kind), relic: null, cardTaken: false, relicTaken: false, purged: !!after.purge };
+  if (runFlag(run, 'forkCard')) {
+    const fresh = run.unlockedPaths.filter((p) => PATHS[p] && !run.paths[p]);
+    const id = fresh.length ? rollCardChoices(run, kind, { n: 1, path: r.pick(fresh) })[0] : null;
+    if (id && !rw.cards.includes(id)) rw.cards.push(id);
+  }
   if (kind === 'elite' || after.relic) rw.relic = after.relic || rollRelic(run, kind === 'elite' ? null : 'rare');
   if (r.chance(kind === 'elite' ? 0.7 : kind === 'battle' ? 0.35 : 0)) rw.pill = rollPill(run);
   run.reward = rw;
@@ -315,6 +371,7 @@ export function rewardChoices(run) {
   let n = 3;
   const C = CONSTITUTIONS[run.constitution];
   if (C.run && C.run.rewardChoices) n = C.run.rewardChoices;
+  for (const id of run.decrees || []) { const d = DECREES[id] && DECREES[id].run; if (d && d.rewardChoices) n += d.rewardChoices; }
   return n;
 }
 
@@ -323,12 +380,14 @@ export function rollCardChoices(run, kind = 'battle', opts = {}) {
   const n = opts.n || rewardChoices(run);
   const out = [];
   const paths = run.unlockedPaths.filter((p) => PATHS[p]);
+  const onePath = runFlag(run, 'onePath') ? mainPath(run) : null; // Decree of One Road
   for (let k = 0; k < n * 4 && out.length < n; k++) {
     const rar = opts.rarity || rollRarity(r, kind);
     let path;
     const roll = r.next();
     if (opts.path) path = opts.path;
     else if (roll < 0.18) path = 'neutral';
+    else if (onePath) path = onePath;
     else if (roll < 0.33) path = r.pick(paths);
     else path = r.weighted(paths, (p) => 1 + (run.paths[p] || 0) * 2);
     const pool = CARD_LIST.filter((c) => c.path === path && c.rarity === rar && (c.realm || 1) <= run.realm + (opts.sealedOk ? 2 : 0) && !out.includes(c.id));
@@ -385,6 +444,21 @@ export function gainRelic(run, id) {
   const R = RELICS[id];
   chronicle(run, `Obtained the treasure ${R.name}.`);
   if (R.run && R.run.maxHp) { run.maxHp += R.run.maxHp; run.hp += R.run.maxHp; }
+  if (R.run && typeof R.run.onGain === 'function') R.run.onGain(run, RUN_HELPERS);
+}
+
+/** Boss treasures: offered as a pick-one-of-three after the Tribulations of these realms. */
+export const BOSS_RELIC_REALMS = [3, 6];
+export function rollBossRelics(run, n = 3) {
+  const pool = Object.keys(RELICS).filter((id) => RELICS[id].rarity === 'boss' && !run.relics.includes(id));
+  return rng(run, 'loot').sample(pool, n);
+}
+export function takeBossRelic(run, id) {
+  const rw = run.reward;
+  if (!rw || !rw.bossRelics || rw.bossTaken || !rw.bossRelics.includes(id)) return false;
+  rw.bossTaken = id;
+  gainRelic(run, id);
+  return true;
 }
 export function leaveReward(run) {
   const rw = run.reward;
@@ -403,11 +477,15 @@ export function returnToMap(run) {
 // ---------------------------------------------------------------- rest (seclusion)
 export function restAction(run, action, arg) {
   if (run.screen !== 'rest' || run.rest.done) return false;
+  const used = run.rest.used || (run.rest.used = []);
+  if (used.includes(action) || (action === 'heal' && !canRecuperate(run))) return false;
   const mods = scrutinyMods(run.scrutiny);
   if (action === 'heal') {
     const h = Math.round(run.maxHp * 0.3 * mods.healMul);
     run.hp = Math.min(run.maxHp, run.hp + h);
-    run.rest.done = true; run.rest.result = `You recover ${h} HP.`;
+    restSpent(run, 'heal', `You recover ${h} HP.`);
+    const extra = relicRunHook(run, 'onRecuperate');
+    if (extra) run.rest.lines.push(extra);
   } else if (action === 'refine') {
     run.prompt = { kind: 'refine', count: 1, back: 'rest', source: 'rest' };
     run.screen = 'prompt';
@@ -422,6 +500,16 @@ export function restAction(run, action, arg) {
   return true;
 }
 export function leaveRest(run) { run.rest = null; returnToMap(run); }
+export function canRecuperate(run) { return !runFlag(run, 'noRecuperate'); }
+/** How many different actions a rest site allows (Meditation Mat: 2). */
+export function restActions(run) { return Math.max(1, runSum(run, 'restActions')); }
+function restSpent(run, action, result) {
+  const rs = run.rest;
+  (rs.used || (rs.used = [])).push(action);
+  (rs.lines || (rs.lines = [])).push(result);
+  rs.result = result;
+  if (rs.used.length >= restActions(run)) rs.done = true;
+}
 
 export function mainPath(run) {
   let best = null, bv = 0;
@@ -462,7 +550,7 @@ export function resolvePrompt(run, uid, branch) {
   pr.count--;
   if (pr.count > 0 && uid != null) return true;
   run.prompt = null;
-  if (pr.back === 'rest') { run.rest.done = true; run.rest.result = inst ? `You refine ${CARDS[inst.id].name}.` : 'You sit in silence.'; run.screen = 'rest'; }
+  if (pr.back === 'rest') { restSpent(run, 'refine', inst ? `You refine ${CARDS[inst.id].name}.` : 'You sit in silence.'); run.screen = 'rest'; }
   else if (pr.back === 'market') { run.screen = 'market'; }
   else if (pr.back === 'event') { run.screen = 'event'; }
   else returnToMap(run);
@@ -475,7 +563,7 @@ export function priceOf(run, kind, rarity) {
   let p = base * (1 + 0.22 * (run.realm - 1));
   for (const id of run.relics) { const d = RELICS[id] && RELICS[id].run && RELICS[id].run.discount; if (d) p *= 1 - d; }
   if (run.renown >= 3) p *= 0.9;
-  return Math.round(p);
+  return Math.round(p * runMul(run, 'priceMul'));
 }
 
 export function openMarket(run) {
@@ -499,7 +587,7 @@ export function openMarket(run) {
     const id = rollRelic(run, k === 0 ? 'common' : r.chance(0.6) ? 'uncommon' : 'rare');
     if (id && !relics.some((x) => x.id === id)) relics.push({ id, price: priceOf(run, 'relic', RELICS[id].rarity), sold: false });
   }
-  run.market = { cards, relics, pills, removePrice: Math.round((60 + 25 * (run.flags.removals || 0)) * (1 + 0.15 * (run.realm - 1))), removed: false, black: run.infamy >= 2 };
+  run.market = { cards, relics, pills, removePrice: runFlag(run, 'freeRemoval') ? 0 : Math.round((60 + 25 * (run.flags.removals || 0)) * (1 + 0.15 * (run.realm - 1))), removed: false, black: run.infamy >= 2, bought: false };
   if (run.market.black) {
     run.market.forbidden = { id: rng(run, 'loot').pick(['bl_life', 'defy_heaven', 'reverse_meridian', 'bl_undying', 'sw_severing'].filter((x) => CARDS[x])), price: Math.round(priceOf(run, 'card', 'rare') * 0.8), sold: false };
   }
@@ -509,6 +597,11 @@ export function openMarket(run) {
 export function buy(run, kind, idx) {
   const m = run.market;
   if (!m) return false;
+  const ok = buyItem(run, m, kind, idx);
+  if (ok) m.bought = true;
+  return ok;
+}
+function buyItem(run, m, kind, idx) {
   if (kind === 'card' || kind === 'forbidden') {
     const it = kind === 'card' ? m.cards[idx] : m.forbidden;
     if (!it || it.sold || run.stones < it.price) return false;
@@ -537,7 +630,12 @@ export function buy(run, kind, idx) {
   }
   return false;
 }
-export function leaveMarket(run) { run.market = null; returnToMap(run); }
+export function leaveMarket(run) {
+  const m = run.market;
+  run.market = null;
+  if (m) relicRunHook(run, 'onLeaveMarket', !!m.bought);
+  returnToMap(run);
+}
 
 // ---------------------------------------------------------------- pills
 export function maxPillTier(run) { let t = 1; for (let i = 1; i < PILL_TIER_REALM.length; i++) if (run.realm >= PILL_TIER_REALM[i]) t = i; return t; }
@@ -553,7 +651,7 @@ export function pillPrice(run, id) {
   let p = PILLS[id].price * (1 + 0.22 * (run.realm - 1));
   for (const rid of run.relics) { const d = RELICS[rid] && RELICS[rid].run && RELICS[rid].run.discount; if (d) p *= 1 - d; }
   if (run.renown >= 3) p *= 0.9;
-  return Math.round(p);
+  return Math.round(p * runMul(run, 'priceMul'));
 }
 export function pillRoom(run) { return (run.pills || []).length < (run.pillSlots || 3); }
 export function gainPill(run, id) {
@@ -570,10 +668,15 @@ export function takeRewardPill(run) {
   return gainPill(run, rw.pill);
 }
 /** Use a pill outside combat (only pills with mapUse). */
-export function usePillOnMap(run, idx) {
+export function canUsePillOnMap(run, idx) {
   const id = run.pills && run.pills[idx];
   const P = id && PILLS[id];
-  if (!P || !P.mapUse || run.combat) return false;
+  return !!(P && P.mapUse && !run.combat && (!P.mapScreen || run.screen === 'map'));
+}
+export function usePillOnMap(run, idx) {
+  if (!canUsePillOnMap(run, idx)) return false;
+  const id = run.pills[idx];
+  const P = PILLS[id];
   run.pills.splice(idx, 1);
   P.mapUse(eventApi(run));
   chronicle(run, `Swallowed a ${P.name}.`);
@@ -611,8 +714,14 @@ export function eventChoices(run) {
   const ev = EVENTS.find((e) => e.id === run.event.id);
   const pg = ev.pages[run.event.page];
   const api = eventApi(run);
-  return pg.choices.map((ch, i) => ({ i, text: typeof ch.text === 'function' ? ch.text(api) : ch.text, hint: typeof ch.hint === 'function' ? ch.hint(api) : ch.hint, ok: !ch.cond || ch.cond(api) }));
+  const out = pg.choices.map((ch, i) => ({ i, text: typeof ch.text === 'function' ? ch.text(api) : ch.text, hint: typeof ch.hint === 'function' ? ch.hint(api) : ch.hint, ok: !ch.cond || ch.cond(api) }));
+  if (strifeOffered(run)) out.push({ i: pg.choices.length, text: STRIFE_TEXT, hint: STRIFE_HINT, ok: true, strife: true });
+  return out;
 }
+// Decree of Strife: the opening page of every encounter also offers an elite-strength fight.
+export const STRIFE_TEXT = 'Draw your blade instead.';
+export const STRIFE_HINT = 'Decree of Strife: fight an elite-strength foe for elite spoils.';
+function strifeOffered(run) { return runFlag(run, 'eventFight') && run.event && !run.event.done && run.event.page === 'start'; }
 export function eventText(run) {
   const ev = EVENTS.find((e) => e.id === run.event.id);
   const pg = ev.pages[run.event.page];
@@ -622,6 +731,12 @@ export function eventText(run) {
 export function chooseEvent(run, i) {
   const ev = EVENTS.find((e) => e.id === run.event.id);
   const pg = ev.pages[run.event.page];
+  if (i === pg.choices.length && strifeOffered(run)) {
+    run.event = null;
+    startEncounter(run, 'elite');
+    run.combatMeta.strife = true;
+    return true;
+  }
   const ch = pg.choices[i];
   const api = eventApi(run);
   if (!ch || (ch.cond && !ch.cond(api))) return false;
@@ -665,7 +780,7 @@ export function eventApi(run) {
     hp: (n) => { const v = Math.round(n * realmDef(run).potency); run.hp = Math.max(1, Math.min(run.maxHp, run.hp + v)); return Math.abs(v); },
     hpPct: (p) => { const v = Math.round(run.maxHp * p); run.hp = Math.max(1, Math.min(run.maxHp, run.hp + v)); return Math.abs(v); },
     maxHp: (n) => { run.maxHp += n; run.hp = Math.max(1, Math.min(run.maxHp, run.hp + Math.max(0, n))); return n; },
-    gaze: (n) => { let g = n; for (const id of run.relics) { const x = RELICS[id] && RELICS[id].run; if (x && x.gazeMul && g > 0) g *= x.gazeMul; } const C = CONSTITUTIONS[run.constitution]; if (C.run && C.run.gazeMul && g > 0) g *= C.run.gazeMul; run.gaze = clampGaze(run.gaze + Math.round(g)); },
+    gaze: (n) => { if (n < 0 && runFlag(run, 'gazeLocked')) return; let g = n; for (const id of run.relics) { const x = RELICS[id] && RELICS[id].run; if (x && x.gazeMul && g > 0) g *= x.gazeMul; } const C = CONSTITUTIONS[run.constitution]; if (C.run && C.run.gazeMul && g > 0) g *= C.run.gazeMul; run.gaze = clampGaze(run.gaze + Math.round(g)); },
     renown: (n) => { run.renown = Math.max(0, run.renown + n); },
     infamy: (n) => { run.infamy = Math.max(0, run.infamy + n); },
     card: (id, up) => { addCardToDeck(run, id, up); return CARDS[id].name; },
@@ -691,6 +806,8 @@ export function eventApi(run) {
     },
     die: (cause) => { run.deathBy = cause; endLife(run, 'death'); },
     pill: (id) => { const pid = id || rollPill(run); return gainPill(run, pid) ? PILLS[pid].name : null; },
+    /** open a deck prompt (remove/refine/transform/duplicate) that returns to the map */
+    prompt: (kind, count = 1) => { run.prompt = { kind, count, back: 'map' }; run.screen = 'prompt'; },
     pastLife: run.pastLife,
   };
   return api;
@@ -746,6 +863,7 @@ export function completeBreakthrough(run, choiceId) {
   const mods = scrutinyMods(run.scrutiny);
   run.maxHp += T.maxHpGain;
   run.hp = Math.min(run.maxHp, Math.max(run.hp, Math.round(run.hp + run.maxHp * mods.breakHeal)));
+  if (runFlag(run, 'fullBreakHeal')) run.hp = run.maxHp;
   run.gaze = clampGaze(run.gaze + Math.round(applyGazeMul(run, bt.perfect ? 8 : 5)));
   chronicle(run, `Broke through to ${T.name} (${T.zh})${bt.perfect ? ' — a Perfect Breakthrough' : ''}.`);
   if (bt.perfect) run.stats.perfect++;
@@ -753,6 +871,7 @@ export function completeBreakthrough(run, choiceId) {
   genMap(run);
   run.breakthrough = null;
   run.reward = { kind: 'boss', stones: 0, cards: rollCardChoices(run, 'boss'), relic: rwRelic, cardTaken: false, relicTaken: false, next: 'newRealm', pill: rollPill(run, maxPillTier(run)) };
+  if (BOSS_RELIC_REALMS.includes(bt.from)) { const b = rollBossRelics(run); if (b.length) run.reward.bossRelics = b; }
   const st = Math.round(70 * stoneFactor(run) * relicStoneMul(run));
   run.stones += st; run.reward.stones = st;
   run.screen = 'reward';
@@ -794,3 +913,8 @@ export function endLife(run, outcome) {
 export function abandonRun(run) { run.deathBy = 'your own hand (abandoned)'; return endLife(run, 'death'); }
 
 export { createCombat };
+
+/** What run-level treasure hooks may touch (relics.js cannot import this module). */
+const RUN_HELPERS = {
+  CARDS, PILLS, memAdd, realmDef, chronicle, stoneFactor, removeCardFromDeck, addSecrets, pillRoom, rollPill, gainPill,
+};

@@ -17,6 +17,7 @@ import { EVENTS as EVENTS1 } from './events.js';
 import { EVENTS2 } from './events2.js';
 import { EVENTS3 } from './events3.js';
 import { PILLS, PILL_LIST, PILL_TIER_REALM } from './pills.js';
+import { DECREES, DECREE_LIST, DECREE_MAX, DECREE_UNLOCK_LIVES } from './decrees.js';
 
 const EVENTS = [...EVENTS1, ...EVENTS2, ...EVENTS3];
 
@@ -26,6 +27,7 @@ bindCards(CARDS);
 bindStatusCards(CARDS);
 
 export { PILLS, PILL_LIST, PILL_TIER_REALM };
+export { DECREES, DECREE_LIST, DECREE_MAX, DECREE_UNLOCK_LIVES };
 export {
   STATUSES, REALMS, PATHS, SPIRITS, RELICS, LAWS, DOMAINS, CONSTITUTIONS, ORIGINS, ENEMIES, ENCOUNTERS, CONFLUENCES, EVENTS,
 };

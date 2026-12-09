@@ -1,11 +1,11 @@
 // Out-of-run screens: title, new life, the Unwritten Page, Codex, Chronicle of lives, settings.
-import { icon, INTRO_ART, endArt, pathArt, relicArt, enemyArt } from '../art.js';
+import { icon, INTRO_ART, endArt, pathArt, relicArt, enemyArt, decreeArt } from '../art.js';
 import { h } from '../dom.js';
 import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal, confirmDialog } from '../app.js';
-import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS } from '../../data/index.js';
+import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS, DECREES, DECREE_LIST, DECREE_MAX, DECREE_UNLOCK_LIVES } from '../../data/index.js';
 import { RECOLLECTIONS, ACHIEVEMENTS } from '../../data/recollections.js';
 import { newRun } from '../../core/run.js';
-import { availableOrigins, availableConsts, buyRecollection, canBuyRecollection, rememberedPool, codexCounts, SCRUTINY_TEXT } from '../../core/meta.js';
+import { availableOrigins, availableConsts, buyRecollection, canBuyRecollection, rememberedPool, codexCounts, SCRUTINY_TEXT, decreesUnlocked, dailyDecrees } from '../../core/meta.js';
 import { Rng, makeRngState, newSeed } from '../../core/rng.js';
 import { renderCard } from '../cardview.js';
 import { resetAll, exportSave, importSave } from '../../core/save.js';
@@ -45,7 +45,7 @@ registerScreen('title', (root) => {
     const r = new Rng(makeRngState('daily:' + today));
     const origins = Object.keys(ORIGINS).filter((o) => !ORIGINS[o].path || ['sword', 'blood', 'time', 'soul', 'fortune', 'body'].includes(ORIGINS[o].path));
     const consts = Object.keys(CONSTITUTIONS);
-    beginLife({ seed: 'DAILY-' + today, daily: today, origin: r.pick(origins), constitution: r.pick(consts), scrutiny: 2, allPaths: true });
+    beginLife({ seed: 'DAILY-' + today, daily: today, origin: r.pick(origins), constitution: r.pick(consts), scrutiny: 2, allPaths: true, decrees: dailyDecrees(today) });
   }
 });
 
@@ -86,7 +86,9 @@ registerScreen('intro', (root) => {
 // ------------------------------------------------------------ new life
 registerScreen('newlife', (root) => {
   const m = App.meta;
-  const st = App.newLife || (App.newLife = { origin: 'orphan', constitution: 'common_root', scrutiny: 0, seed: '' });
+  const st = App.newLife || (App.newLife = { origin: 'orphan', constitution: 'common_root', scrutiny: 0, seed: '', decrees: [] });
+  if (!st.decrees) st.decrees = [];
+  if (!decreesUnlocked(m)) st.decrees = [];
   const origins = availableOrigins(m);
   if (!origins.includes(st.origin)) st.origin = origins[0];
   const consts = availableConsts(m);
@@ -110,11 +112,34 @@ registerScreen('newlife', (root) => {
     m.scrutinyMax > 0 ? h('div', null, h('h3', null, t('Heaven\'s Scrutiny')),
       h('div.const-row', null, Array.from({ length: m.scrutinyMax + 1 }, (_, i) => h('button', { class: 'chip' + (st.scrutiny === i ? ' sel' : ''), onclick: () => { st.scrutiny = i; render(); } }, String(i)))),
       h('p.small.dim', null, SCRUTINY_TEXT.slice(1, st.scrutiny + 1).map(tx).join(' ') || tx(SCRUTINY_TEXT[0]))) : null,
+    decreeSection(m, st),
     h('details', null, h('summary', null, t('Seed')), h('input', { type: 'text', placeholder: t('random'), value: st.seed, oninput: (e) => { st.seed = e.target.value.trim().toUpperCase(); } })),
     h('div.row', null,
       h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back')),
-      h('button.btn.big', { onclick: () => beginLife({ origin: st.origin, constitution: st.constitution, scrutiny: st.scrutiny, seed: st.seed || undefined }) }, t('Begin')))));
+      h('button.btn.big', { onclick: () => beginLife({ origin: st.origin, constitution: st.constitution, scrutiny: st.scrutiny, seed: st.seed || undefined, decrees: st.decrees.slice() }) }, t('Begin')))));
 });
+
+/** Heavenly Decrees: optional rule-bending terms for the coming life (up to DECREE_MAX), each paying bonus Ink. */
+function decreeSection(m, st) {
+  if (!decreesUnlocked(m)) {
+    return h('p.small.dim.decree-locked', null, icon('contract', 'decree-lock-ic'), ' ', t('Heavenly Decrees are offered once you have lived {n} lives.', { n: DECREE_UNLOCK_LIVES }));
+  }
+  const full = st.decrees.length >= DECREE_MAX;
+  const pct = st.decrees.reduce((a, id) => a + (DECREES[id] ? DECREES[id].ink : 0), 0);
+  const toggle = (id) => { const i = st.decrees.indexOf(id); if (i >= 0) st.decrees.splice(i, 1); else if (!full) st.decrees.push(id); render(); };
+  const label = (d) => (isZh() ? tn(d) : d.short || d.name);
+  return h('section.decrees', null,
+    h('h3', null, t('Heavenly Decrees'), ' ', h('span.zh', null, isZh() ? '' : '天命诏'),
+      h('small.decree-sum', null, ` ${st.decrees.length}/${DECREE_MAX}` + (pct ? ` · +${pct}% ${t('Ink')}` : ''))),
+    h('div.decree-grid', null, DECREE_LIST.map((d) => {
+      const sel = st.decrees.includes(d.id);
+      return h('button', { class: 'decree' + (sel ? ' sel' : ''), 'aria-pressed': sel ? 'true' : 'false', disabled: !sel && full, 'data-tip': 'decree:' + d.id, onclick: () => toggle(d.id) },
+        icon(decreeArt(d.id), 'decree-ic'), h('span.decree-name', null, label(d)), h('small.decree-ink', null, `+${d.ink}%`));
+    })),
+    st.decrees.length
+      ? h('ul.decree-text', null, st.decrees.map((id) => h('li', null, h('b', null, label(DECREES[id])), ' — ', ct('decrees', id, 'text', DECREES[id].text))))
+      : h('p.small.dim', null, t('Optional. Accept up to {n} of Heaven\'s terms: each bends a rule of the coming life and writes bonus Ink onto the Page.', { n: DECREE_MAX })));
+}
 
 // ------------------------------------------------------------ the Unwritten Page (meta progression)
 registerScreen('page', (root) => {
@@ -185,7 +210,7 @@ registerScreen('history', (root) => {
         e.title ? h('span.gold', null, ` · ${e.title}`) : e.deathBy ? h('span.dim', null, ' · ' + t('slain by {by}', { by: tx(e.deathBy) })) : null),
       h('p.small', null, t('Path: {p} · Gaze {g} · {k} foes · greatest blow {m} · +{i} ink · seed {s}', { p: PATHS[e.path] ? tn(PATHS[e.path]) : e.path, g: e.gaze, k: e.stats.kills, m: e.stats.maxHit, i: e.ink, s: e.seed }) + (e.daily ? t(' (daily)') : '')),
       h('div.chronicle', null, (e.chronicle || []).map((c) => h('p.small', null, tx(c.text)))),
-      h('button.btn.sm', { onclick: () => beginLife({ seed: e.seed, origin: e.origin, constitution: e.constitution, scrutiny: e.scrutiny }) }, t('Relive this seed')))) : h('p.dim', null, t('No lives have ended yet.')),
+      h('button.btn.sm', { onclick: () => beginLife({ seed: e.seed, origin: e.origin, constitution: e.constitution, scrutiny: e.scrutiny, decrees: e.decrees || [] }) }, t('Relive this seed')))) : h('p.dim', null, t('No lives have ended yet.')),
     h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
 });
 

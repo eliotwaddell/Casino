@@ -98,3 +98,11 @@ like the wall; translate dev panel.
   (cf_hammer_anvil + hybrids with Sword, Blood, Soul). Origin `quarry` (Quarry Slave of Iron Hill, relic quarry_scar),
   unlocked by the Recollection `path_body` (30 Ink, after the first life). Engine: enemyAct counts hits that land
   (c.counters.struck / struckRound; struckLast is set at the start of your turn). Tests: tests/body.test.js.
+- Phase 6 (variety + Heavenly Decrees): +23 treasures appended at the end of src/data/relics.js (hybrid, map/market/rest,
+  live counters via `badge(run, c)` shown on top-bar chips, 4 `rarity:'boss'` treasures offered pick-1-of-3 after the
+  R3/R6 Tribulations — `BOSS_RELIC_REALMS`, `takeBossRelic`). Run-level treasure hooks live in `relic.run`
+  (onNode/onLeaveMarket/onRecuperate/afterCombat/onGain + flags) and get a helper object from run.js; per-life counters
+  in `run.relicMem` (combat: `api.mem`). +8 pills (`mapScreen` = map-screen-only). Heavenly Decrees 天命诏
+  (src/data/decrees.js): up to 3 per life, chosen on the new-life screen once 3 lives are lived; combat hooks like relics,
+  run rules via `runMods/runFlag` in run.js; bonus Ink % in the tally; the Daily Trial rolls 1–2 by date (`dailyDecrees`).
+  Tests: tests/relics3.test.js.

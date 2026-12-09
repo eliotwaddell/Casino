@@ -78,6 +78,14 @@ export const INTENT_ART = {
 export const UI_ART = {
   hp: 'heart-drop', gaze: 'semi-closed-eye', deck: 'card-pickup', draw: 'card-draw', discard: 'card-discard', exhaust: 'burning-book',
   smelt: 'anvil', sever: 'scissors', chronicle: 'scroll-quill', ink: 'quill-ink', law: 'law-star', domain: 'castle', seed: 'sprout',
+  decree: 'contract',
+};
+
+// Heavenly Decrees (run modifiers chosen before a life).
+export const DECREE_ART = {
+  fat_purses: 'money-stack', narrow_hand: 'open-palm', strife: 'crossed-swords', ceaseless_road: 'horizon-road',
+  watching_sky: 'eye-of-horus', glass_bones: 'glass-heart', empty_bowl: 'bowl-of-rice', hasty_foe: 'fist',
+  one_road: 'road', burning_incense: 'incense',
 };
 
 export const PILL_ART = {
@@ -85,6 +93,8 @@ export const PILL_ART = {
   flaw_powder: 'cracked-shield', limp_mist: 'poison-cloud', thunder_fire: 'lightning-flame', stillness: 'imprisoned',
   marrow_wash: 'water-splash', veil: 'eye-shield', enlightenment: 'lotus-flower', nirvana: 'fire-flower',
   void_step: 'ghost', primal_qi: 'aura', demon_blood: 'bleeding-heart',
+  bitter_ash: 'burning-embers', gambler_pill: 'two-coins', fortune_pill: 'coins-pile', borrowed_time: 'stopwatch',
+  bone_shatter: 'broken-shield', severance_pill: 'card-burn', nine_turns: 'sun-radiations', heaven_defy: 'hand-of-god',
 };
 export const PILL_DEFAULT = 'pill';
 
@@ -101,6 +111,12 @@ export const RELIC_ART = {
   ember_bellows: 'bellows', twice_forged_ingot: 'metal-bar', heavy_cauldron_lid: 'cooking-pot', paper_effigy: 'voodoo-doll',
   vigil_lantern: 'paper-lantern', bodhi_leaf: 'falling-leaf', wild_seed: 'seedling', equal_law_mirror: 'scales',
   consequence_knot: 'sewing-needle', teacup_world: 'teapot', conquest_map: 'stone-tablet', severing_scissors: 'scissors',
+  twin_brush: 'paint-brush', straw_sandals: 'sandal', pawn_ticket: 'ticket', soot_kettle: 'teapot-leaves', paper_charm: 'charm',
+  fork_signpost: 'direction-signs', tea_bowl: 'bowl-spiral', yin_yang_pendant: 'yin-yang', wanderer_map: 'folded-paper',
+  blood_abacus: 'life-in-the-balance', hungry_gourd: 'jug', meditation_mat: 'rolled-cloth', ghost_sheath: 'scabbard',
+  blood_hourglass: 'sands-of-time', thousand_cuts: 'crossed-slashes', karmic_scales: 'radial-balance', jade_slip_library: 'bookshelf',
+  stolen_brush: 'quill', sky_gourd: 'night-sky', heaven_shackle: 'manacles', crown_red_rivers: 'crowned-heart',
+  ledger_inkwell: 'bubbling-bowl', defiant_heart: 'heartburn',
 };
 export const RELIC_KEYWORDS = [
   ['sword', 'pointy-sword'], ['blade', 'pointy-sword'], ['spear', 'spear-feather'], ['bell', 'ringing-bell'], ['lamp', 'lantern-flame'],

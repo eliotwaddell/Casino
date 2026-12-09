@@ -18,6 +18,7 @@ export function eventArt(id, ev) {
   return M.EVENT_ART[id] || byKeywords(M.EVENT_KEYWORDS, `${id} ${(ev && ev.title) || ''}`, M.EVENT_DEFAULT);
 }
 export function pillArt(id) { return M.PILL_ART[id] || M.PILL_DEFAULT; }
+export function decreeArt(id) { return M.DECREE_ART[id] || M.UI_ART.decree; }
 export function pathArt(p) { return M.PATH_ART[p] || M.PATH_ART.neutral; }
 export function typeArt(t) { return M.TYPE_ART[t] || M.TYPE_ART.skill; }
 export function nodeArt(t) { return M.NODE_ART[t] || M.NODE_ART.event; }
