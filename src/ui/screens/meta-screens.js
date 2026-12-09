@@ -1,5 +1,5 @@
 // Out-of-run screens: title, new life, the Unwritten Page, Codex, Chronicle of lives, settings.
-import { icon, pathArt, relicArt, enemyArt } from '../art.js';
+import { icon, INTRO_ART, endArt, pathArt, relicArt, enemyArt } from '../art.js';
 import { h } from '../dom.js';
 import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal, confirmDialog } from '../app.js';
 import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS } from '../../data/index.js';
@@ -74,7 +74,7 @@ registerScreen('intro', (root) => {
   ].map((l) => t(l));
   let i = 0;
   const p = h('p.intro-line');
-  const box = h('div.intro', null, h('div.intro-glyph', null, '页'), p, h('button.btn.ghost', { onclick: next }, t('Continue')), h('button.btn.link', { onclick: done }, t('Skip')));
+  const box = h('div.intro', null, h('div.intro-glyph.zh-seal', null, '页'), icon(INTRO_ART, 'intro-emblem num-seal'), p, h('button.btn.ghost', { onclick: next }, t('Continue')), h('button.btn.link', { onclick: done }, t('Skip')));
   root.appendChild(box);
   function show() { p.textContent = lines[i]; p.classList.remove('fade'); void p.offsetWidth; p.classList.add('fade'); }
   function next() { i++; if (i >= lines.length) done(); else show(); }
@@ -122,7 +122,7 @@ registerScreen('page', (root) => {
   const list = Object.entries(RECOLLECTIONS);
   root.appendChild(h('div.panel.page', null,
     h('div.page-head', null,
-      h('div.page-glyph', null, '页'),
+      h('div.page-glyph.zh-seal', null, '页'), icon(INTRO_ART, 'page-emblem num-seal'),
       h('div', null, h('h2', null, t('The Unwritten Page'), ' ', h('span.zh', null, isZh() ? '' : '无字页')),
         h('p.lore', null, m.lives ? t(m.lives > 1 ? '{n} lines of ink cover the page — each one a life that truly happened. The ink can be spent: memories bleed from it into your next life.' : '{n} line of ink cover the page — each one a life that truly happened. The ink can be spent: memories bleed from it into your next life.', { n: m.lives }) : t('A blank leaf torn from the Ledger of Heaven. Every life you lose will be written here.')),
         h('p.ink-count', null, h('b', null, `${m.ink}`), ' ' + t('Ink')))),
@@ -154,7 +154,7 @@ registerScreen('codex', (root) => {
     const byPath = {};
     for (const c of CARD_LIST) if (c.rarity !== 'special') (byPath[c.path] = byPath[c.path] || []).push(c);
     body = h('div', null, Object.entries(byPath).map(([p, cs]) => h('div', null, h('h3', null, tn(PATHS[p]), ' ', h('span.zh', null, tz(PATHS[p]))), h('p.dim.small', null, ct('paths', p, 'desc', PATHS[p].desc)),
-      h('div.card-grid', null, cs.map((c) => (m.codex.cards[c.id] ? renderCard({ id: c.id }, { discovered: m.codex.confs }) : h('div.card.unknown', null, h('div.card-art', null, '?'))))))));
+      h('div.card-grid', null, cs.map((c) => (m.codex.cards[c.id] ? renderCard({ id: c.id }, { discovered: m.codex.confs }) : h('div.card.unknown', { class: 'path-' + c.path }, h('div.card-name', null, '???'), icon(pathArt(c.path), 'unk-art'))))))));
   } else if (tab === 'confs') {
     body = h('div.conf-list', null, CONFLUENCES.map((cf) => {
       const found = !!m.codex.confs[cf.id];
@@ -171,7 +171,7 @@ registerScreen('codex', (root) => {
       ? h('div.relic-entry', null, h('span.relic-big', null, icon(enemyArt(id, e))), h('div', null, h('b', null, tn(e)), ' ', h('span.zh', null, tz(e)), e.lore ? h('p', null, ct('enemies', id, 'lore', e.lore)) : null))
       : h('div.relic-entry.unknown', null, h('span.relic-big', null, '?'), h('div', null, h('b', null, '???'))))));
   }
-  root.appendChild(h('div.panel.codex', null, h('h2', null, t('Codex'), ' ', h('span.zh', null, isZh() ? '' : '典籍')), tabs, body, h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
+  root.appendChild(h('div.panel.codex', null, h('div.codex-head', null, h('h2', null, t('Codex'), ' ', h('span.zh', null, isZh() ? '' : '典籍')), h('button.btn.ghost.sm', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))), tabs, body, h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
 });
 
 // ------------------------------------------------------------ history
@@ -180,7 +180,7 @@ registerScreen('history', (root) => {
   root.appendChild(h('div.panel.history', null,
     h('h2', null, t('Chronicle of Former Lives'), ' ', h('span.zh', null, isZh() ? '' : '往世录')),
     m.history.length ? m.history.map((e) => h('details.life', null,
-      h('summary', null, h('span.seal.sm', { class: e.outcome === 'death' ? '' : 'gold' }, e.outcome === 'death' ? '死' : '尊'),
+      h('summary', null, h('span.seal.sm', { class: e.outcome === 'death' ? '' : 'gold' }, h('span.zh-seal', null, e.outcome === 'death' ? '死' : '尊'), icon(endArt(e.outcome === 'death' ? 'death' : 'sovereign'), 'num-seal')),
         h('b', null, ' ' + t('Life {n}', { n: e.life })), ` — ${ORIGINS[e.origin] ? tn(ORIGINS[e.origin]) : e.origin}, ${tn(REALMS[e.realm - 1])}`,
         e.title ? h('span.gold', null, ` · ${e.title}`) : e.deathBy ? h('span.dim', null, ' · ' + t('slain by {by}', { by: tx(e.deathBy) })) : null),
       h('p.small', null, t('Path: {p} · Gaze {g} · {k} foes · greatest blow {m} · +{i} ink · seed {s}', { p: PATHS[e.path] ? tn(PATHS[e.path]) : e.path, g: e.gaze, k: e.stats.kills, m: e.stats.maxHit, i: e.ink, s: e.seed }) + (e.daily ? t(' (daily)') : '')),
@@ -192,10 +192,17 @@ registerScreen('history', (root) => {
 // ------------------------------------------------------------ settings
 registerScreen('settings', (root) => {
   const s = App.meta.settings;
-  const toggle = (key, label) => h('label.toggle', null, h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => { s[key] = e.target.checked; applySettings(); save(); } }), h('span', null, t(label)));
+  const toggle = (key, label) => h('label.toggle', null, h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => { s[key] = e.target.checked; applySettings(); save(); render(); } }), h('span', null, t(label)));
+  const slider = (key, label, def, gate) => h('label.toggle.slider', { class: s[gate] ? '' : 'off' },
+    h('span', null, t(label)),
+    h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round((s[key] ?? def) * 100), 'aria-label': t(label),
+      oninput: (e) => { s[key] = Number(e.target.value) / 100; applySettings(); },
+      onchange: () => { save(); if (gate === 'sound') sfx('coin'); } }));
   root.appendChild(h('div.panel.settings', null,
     h('h2', null, t('Settings')),
-    toggle('sound', 'Sound'), toggle('music', 'Music'), toggle('fast', 'Fast animations'), toggle('reduceMotion', 'Reduce motion'), toggle('quickCast', 'Quick cast (one tap plays)'),
+    toggle('sound', 'Sound'), slider('sfxVol', 'Sound volume', 0.8, 'sound'),
+    toggle('music', 'Music'), slider('musicVol', 'Music volume', 0.6, 'music'),
+    toggle('fast', 'Fast animations'), toggle('reduceMotion', 'Reduce motion'), toggle('quickCast', 'Quick cast (one tap plays)'),
     s.lang === 'zh' ? null : toggle('hanzi', 'Show Chinese names and calligraphy on cards and labels'),
     h('label.toggle', null, h('span', null, t('Language') + ' '), h('select', { onchange: (e) => { s.lang = e.target.value; applySettings(); save(); render(); } },
       h('option', { value: 'en', selected: s.lang === 'en' }, 'English'), h('option', { value: 'zh', selected: s.lang === 'zh' }, '简体中文'))),

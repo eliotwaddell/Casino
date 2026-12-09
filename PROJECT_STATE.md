@@ -62,6 +62,13 @@ cartographer, loom; realm-3 wall; audio polish; translate dev panel.
   (a foe status's hooks act while it lives), 18 realm-themed events in events3.js, 12 realm-gated relics
   (`minRealm`, honoured by rollRelic). Tests: tests/late_realms.test.js.
 
+- Feel pass: src/ui/audio.js is a generative score (Karplus-Strong guqin, xiao, drones, tanggu tension layer; one
+  mood per realm tier via `setRealm`, `setMood('calm'|'battle'|'elite'|'boss')`, own seeded RNG, suspended when the
+  tab is hidden) plus per-event SFX. Settings `musicVol`/`sfxVol` (0–1; sound & music still off by default).
+  Combat juice in fx.js (card flight + brush trail, ink splashes, damage-scaled shake, guard-break crack, intent flare,
+  lunge, FLIP hand re-layout + staggered draw via `App.beforeRender`). Player actions are capped at ~380ms of
+  blocking animation (`PLAYER_BUDGET` in combat.js). Breakthrough FX is click/key-skippable.
+
 ## Content guide (for contributors/agents)
 - Cards: `src/data/cards/<path>.js` arrays. Text tokens `{key}` must exist in `vals`. Keys starting `dmg` preview as
   attack damage, `blk` as guard (with cultivation). Keywords in `[Brackets]` get tooltips (see `src/ui/glossary.js`).

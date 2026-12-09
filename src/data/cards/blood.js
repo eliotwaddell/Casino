@@ -1,4 +1,6 @@
 // Blood Path 血 — Offering (pay HP), Bleed, Crimson (stronger at or below half HP), Drain (heal from damage).
+import { omen } from './fortune.js';
+
 const P = 'blood';
 
 export const BLOOD = [
@@ -125,3 +127,84 @@ export const BLOOD = [
     play(api, { v, target }) { api.attack(target, v.dmg, { drain: 0.5 }); api.attack(target, (api.p.maxHp - api.p.hp) / api.potency, { drain: 0.5 }); },
   },
 ];
+
+// ---- Phase 5: Blood archetypes.
+// Open wounds (Bleed engine): Blood Needle, Wounds That Never Close, Red Rain Returns, Blood Lotus Blooms.
+// Brink (live at or below half HP): Cornered Wolf Fang, Blood-Woven Armor, Last Ember.
+// Leech (sustain through Drain): Leech-Silk Whip.
+// Splash hooks: Blood Lantern (Soul: Summon), Blood-Soaked Dice (Fortune: Omen).
+BLOOD.push(
+  {
+    id: 'bl_needle', name: 'Blood Needle', zh: '血针', path: P, type: 'attack', rarity: 'common', cost: 0, target: 'enemy',
+    vals: { dmg: 3, b: 2 }, text: 'Deal {dmg} damage. Apply {b} [Bleed].',
+    upgrades: { a: { vals: { dmg: 4, b: 3 } } },
+    play(api, { v, target }) { api.attack(target, v.dmg); api.apply(target, 'bleed', v.b); },
+  },
+  {
+    id: 'bl_open_wounds', name: 'Wounds That Never Close', zh: '不愈之伤', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { n: 1 }, text: 'Whenever you apply [Bleed] to a foe, apply {n} more.',
+    upgrades: { a: { cost: 0 } },
+    play(api, { v }) { api.apply(api.p, 'openWounds', v.n); },
+  },
+  {
+    id: 'bl_fang', name: 'Cornered Wolf Fang', zh: '困狼牙', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { dmg: 7 }, text: 'Deal {dmg} damage. [Crimson]: deal it twice, with [Drain].',
+    upgrades: { a: { vals: { dmg: 9 } } },
+    play(api, { v, target }) {
+      if (api.crimson()) api.attack(target, v.dmg, { hits: 2, drain: 0.5 });
+      else api.attack(target, v.dmg);
+    },
+  },
+  {
+    id: 'bl_last_ember', name: 'Last Ember', zh: '残烬', path: P, type: 'power', rarity: 'rare', cost: 2, target: 'none', realm: 3,
+    vals: { pct: 40 }, text: 'While [Crimson], your Attacks deal +{pct}% damage.',
+    upgrades: { a: { cost: 1 } },
+    play(api, { v }) { api.apply(api.p, 'lastEmber', v.pct); },
+  },
+  {
+    id: 'bl_red_rain', name: 'Red Rain Returns', zh: '血雨还', path: P, type: 'power', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: {}, text: 'Whenever you make an [Offering], apply that much [Bleed] to a random foe.',
+    upgrades: { a: { cost: 0 } },
+    play(api) { api.apply(api.p, 'redRain', 1); },
+  },
+  {
+    id: 'bl_whip', name: 'Leech-Silk Whip', zh: '蛭丝鞭', path: P, type: 'attack', rarity: 'uncommon', cost: 2, target: 'none',
+    vals: { dmg: 7 }, text: 'Deal {dmg} damage to ALL foes. [Drain].', tags: ['drain'],
+    upgrades: { a: { vals: { dmg: 10 } } },
+    play(api, { v }) { api.attackAll(v.dmg, { drain: 0.5 }); },
+  },
+  {
+    id: 'bl_blood_armor', name: 'Blood-Woven Armor', zh: '血织甲', path: P, type: 'skill', rarity: 'common', cost: 1, target: 'none',
+    vals: { hp: 3, blk: 11 }, text: '[Offering] {hp}. Gain {blk} Guard.', tags: ['offering', 'guard'],
+    upgrades: {
+      a: { vals: { blk: 14 } },
+      b: { name: 'Scab Armor', vals: { blk: 8 }, text: '[Offering] {hp}. Gain {blk} Guard and 1 [Fortify].' },
+    },
+    play(api, { v, inst }) { api.offer(v.hp); api.guard(v.blk); if (inst.up === 'b') api.apply(api.p, 'fortify', 1); },
+  },
+  {
+    id: 'bl_lotus_bloom', name: 'Blood Lotus Blooms', zh: '血莲绽', path: P, type: 'attack', rarity: 'rare', cost: 2, target: 'none', realm: 4,
+    vals: { m: 2 }, text: 'Each foe loses HP equal to {m}× its [Bleed]. Then halve its Bleed.', tags: ['finisher'],
+    upgrades: { a: { vals: { m: 3 } } },
+    play(api, { v }) {
+      for (const e of api.enemies()) {
+        const b = api.st(e, 'bleed');
+        if (!b) continue;
+        api.loseHp(e, v.m * b);
+        if (e.alive) api.setSt(e, 'bleed', Math.floor(b / 2));
+      }
+    },
+  },
+  {
+    id: 'bl_blood_lantern', name: 'Blood Lantern', zh: '血灯', path: P, type: 'skill', rarity: 'uncommon', cost: 1, target: 'none',
+    vals: { hp: 4, p: 1 }, text: '[Offering] {hp}. [Summon] a Nameless Shade (power {p}).', tags: ['offering', 'summon'],
+    upgrades: { a: { vals: { p: 2 } } },
+    play(api, { v }) { api.offer(v.hp); api.summon('shade', v.p); },
+  },
+  {
+    id: 'bl_blood_dice', name: 'Blood-Soaked Dice', zh: '浸血骰', path: P, type: 'attack', rarity: 'common', cost: 1, target: 'enemy',
+    vals: { hp: 2, dmg: 6, dmg2: 14 }, text: '[Offering] {hp}. [Omen] 50%: deal {dmg2} damage. Otherwise deal {dmg}.', tags: ['offering', 'omen'],
+    upgrades: { a: { vals: { dmg: 8, dmg2: 18 } } },
+    play(api, { v, target }) { api.offer(v.hp); api.attack(target, omen(api, 0.5) ? v.dmg2 : v.dmg); },
+  },
+);

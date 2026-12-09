@@ -54,7 +54,7 @@ export const PLAYER_ART = 'meditation';
 
 export const SPIRIT_ART = {
   wisp: 'candle-flame', sentinel: 'bordered-shield', ghost: 'ghost', moth: 'butterfly', lantern: 'asian-lantern',
-  ancestor: 'wizard-face', shade: 'shadow-follower', former: 'ghost-ally',
+  ancestor: 'wizard-face', shade: 'shadow-follower', former: 'ghost-ally', serpent: 'snake',
 };
 
 export const PATH_ART = {
@@ -153,3 +153,12 @@ export const EVENT_KEYWORDS = [
   ['ghost', 'floating-ghost'], ['demon', 'devil-mask'], ['domain', 'castle'], ['crown', 'imperial-crown'], ['beggar', 'bowl-of-rice'],
 ];
 export const EVENT_DEFAULT = 'scroll-unfurled';
+
+// Realm emblems: shown in place of the realm's calligraphy glyph when Chinese display is off.
+export const REALM_ART = {
+  kindling: 'candle-flame', vein: 'river', jade: 'crystal-growth', hearth: 'cauldron', lantern: 'lantern-flame',
+  seed: 'sprout', law: 'scales', domain: 'pagoda', sever: 'scissors',
+};
+export const INTRO_ART = 'scroll-unfurled';
+// Life outcomes (end screen and chronicle): death, sovereign, transcend (tear the Ledger).
+export const END_ART = { death: 'grave-flowers', sovereign: 'laurel-crown', transcend: 'burning-book' };

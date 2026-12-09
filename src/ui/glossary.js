@@ -4,6 +4,7 @@ export const GLOSSARY = {
   Guard: 'Absorbs damage. Fades at the start of your turn (from Jade Bone onward, half is kept).',
   Edge: 'The number of Attacks you have already played this turn. Many Sword techniques grow with it.',
   'Sword Intent': 'A lasting stack of sword will. Finishers Release it for massive damage.',
+  Honed: 'Your next Attack hit deals this much more damage (multiplied by cultivation). Only the first hit gains it; then Honed is spent.',
   Offering: 'Pay this much HP. Your blood is a resource.',
   Bleed: 'At the start of its turn, the target loses HP equal to its Bleed, then Bleed falls by 1.',
   Crimson: 'Active while your HP is at or below half.',
