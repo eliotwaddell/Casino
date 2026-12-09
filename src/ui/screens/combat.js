@@ -65,7 +65,7 @@ function tutorialHint() {
   const el = h('div.tutorial', null,
     h('p', null, h('b', null, t('Click a technique')), t(' to use it. Each costs '), h('b.jade', null, t('Qi')), t(' (the jade number on the card). Your Qi refills every turn.')),
     h('p', null, t('Foes show their '), h('b', null, t('intent')), t(' above their heads — a sword means an attack, with its damage. Use '), h('b', null, t('Guard')), t(' to block it, or kill them first.')),
-    h('p', null, t('When you are out of Qi, press '), h('b', null, t('End Turn')), t('. Hover anything for details.')),
+    h('p', null, t('When you are out of Qi, press '), h('b', null, t('Exhale')), t('. Hover anything for details.')),
     h('button.btn.sm', { onclick: () => { App.meta.seen.tutorial.combat = true; save(); el.remove(); } }, t('Understood')));
   return el;
 }
@@ -217,8 +217,8 @@ function hudView(c) {
     ),
     hand,
     h('div.hud-right', null,
-      h('button.end-turn', { onclick: () => doEndTurn(), disabled: App.busy || c.phase !== 'player' }, h('span.zh', null, '止'), h('span', null, t('End Turn'))),
-      h('div.turn-no', null, t('Turn {n}', { n: c.turn })),
+      h('button.end-turn', { onclick: () => doEndTurn(), disabled: App.busy || c.phase !== 'player', 'data-tip': 'txt:' + encodeURIComponent(t('Exhale: end your turn. Foes act, then you draw a fresh hand.')) }, h('span.zh', null, '息'), h('span', null, t('Exhale'))),
+      h('div.turn-no', null, t('Breath {n}', { n: c.turn })),
     ),
   );
 }

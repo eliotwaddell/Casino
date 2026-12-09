@@ -108,7 +108,7 @@ export function renderCard(inst, o = {}) {
     h('div.card-art', { 'aria-hidden': 'true' }, icon(pathArt(d.path))),
     h('div.card-type', null, t(TYPE_LABEL[d.type] || d.type), h('span.tzh', null, isZh() ? '' : TYPE_ZH[d.type] || '')),
     h('div.card-text', null, h('span', { html: cardTextHTML(inst, { c, target: o.target, potency: o.run ? REALMS[o.run.realm - 1].potency : 1 }) })),
-    sealed ? h('div.card-realm', null, t('Sealed until {realm}', { realm: tn(REALMS[(d.realm || 1) - 1]) })) : (d.realm && d.realm > 1 && o.showRealm !== false ? h('div.card-realm.dim', null, REALMS[d.realm - 1].zh) : null),
+    sealed ? h('div.card-realm', null, t('Sealed until {realm}', { realm: tn(REALMS[(d.realm || 1) - 1]) })) : (d.realm && d.realm > 1 && o.showRealm !== false ? h('div.card-realm.dim', null, isZh() ? REALMS[d.realm - 1].zh : tn(REALMS[d.realm - 1])) : null),
     cfs.length ? h('div.card-conf', { 'data-tip': 'conf:' + cfs.map((x) => x.id).join(',') }, icon('magic-swirl')) : null,
     inst.echoCopy ? h('div.card-echo', null, t('echo')) : null,
   );
