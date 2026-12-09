@@ -4,6 +4,32 @@
 
 const A = 'attack', D = 'defend', B = 'buff', X = 'debuff', S = 'special';
 
+/**
+ * Summon caps (same idea as the Lamp Warden): a summoner follows `opening` + `pattern`, but its summon move
+ * is swapped for `instead` while `alive` or more of its minions still stand, or once it has already raised
+ * `total` minions this battle. The choice is made when the intent is shown, and minions can only fall
+ * between then and the foe's turn, so the intent the player sees is the move that happens.
+ */
+export const SUMMON_CAPS = {
+  anvil_sage: { move: 'forge', minion: 'living_blade', alive: 2, total: 4, instead: 'hammer' },
+  soul_binder: { move: 'bind', minion: 'bound_soul', alive: 2, total: 3, instead: 'lash' },
+  cartographer: { move: 'plant', minion: 'boundary_stone', alive: 2, total: 3, instead: 'survey' },
+  fate_loom: { move: 'spin', minion: 'fate_thread', alive: 2, total: 6, instead: 'knot' },
+  demon_alchemist: { move: 'brew', minion: 'furnace_imp', alive: 1, total: 3, instead: 'hurl' },
+  ghost_general: { move: 'raise', minion: 'drowned', alive: 2, total: 4, instead: 'halberd' },
+};
+function cappedSummoner(id) {
+  return (api, e) => {
+    const { opening = [], pattern } = ENEMIES[id];
+    const n = e.hist.length;
+    const k = n < opening.length ? opening[n] : pattern[(n - opening.length) % pattern.length];
+    const cap = SUMMON_CAPS[id];
+    if (k !== cap.move) return k;
+    const mine = api.c.enemies.filter((x) => x.id === cap.minion);
+    return mine.filter((x) => x.alive).length >= cap.alive || mine.length >= cap.total ? cap.instead : k;
+  };
+}
+
 export const ENEMIES = {
   // ================= Realm 1 · Kindling =================
   mud_wolf: {
@@ -73,7 +99,7 @@ export const ENEMIES = {
   },
   twin_blade: {
     name: 'Twin Blade Sister', zh: '双刃姐妹', glyph: '姊', hp: [30, 33], elite: true,
-    moves: { dance: { name: 'Mirror Dance', intent: A, dmg: 5, hits: 2, w: 2 }, vow: { name: 'Sister\'s Vow', intent: B, stAll: { might: 2 }, w: 1 } },
+    moves: { dance: { name: 'Mirror Dance', intent: A, dmg: 5, hits: 2, w: 2 }, vow: { name: 'Sister\'s Vow', intent: B, stAll: { might: 1 }, w: 1 } },
   },
   croc: {
     name: 'Black River Crocodile', zh: '黑河鳄', glyph: '鳄', hp: [92, 98], elite: true,
@@ -87,7 +113,7 @@ export const ENEMIES = {
     moves: {
       coil: { name: 'Coil of Storms', intent: 'defendBuff', guard: 12, st: { might: 1 } },
       arc: { name: 'Arc Lightning', intent: A, dmg: 3, hits: 3 },
-      surge: { name: 'Meridian Surge', intent: 'attackDebuff', dmg: 11, debuff: { exposed: 1 } },
+      surge: { name: 'Meridian Surge', intent: 'attackDebuff', dmg: 9, debuff: { exposed: 1 } },
     },
   },
 
@@ -99,7 +125,7 @@ export const ENEMIES = {
   },
   jade_scorpion: {
     name: 'Jade Scorpion', zh: '玉蝎', glyph: '蝎', hp: [24, 27],
-    moves: { sting: { name: 'Sting', intent: 'attackDebuff', dmg: 4, debuff: { bleed: 2 }, w: 2 }, shell: { name: 'Jade Shell', intent: D, guard: 9, w: 1 } },
+    moves: { sting: { name: 'Sting', intent: 'attackDebuff', dmg: 5, debuff: { bleed: 1 }, w: 2 }, shell: { name: 'Jade Shell', intent: D, guard: 9, w: 1 } },
   },
   sect_hunter: {
     name: 'Righteous Hunter', zh: '正道猎人', glyph: '猎', hp: [34, 38],
@@ -128,7 +154,7 @@ export const ENEMIES = {
       brace: { name: 'Bear the Weight', intent: D, guard: 14 },
       quake: { name: 'Quake', intent: 'attackDebuff', dmg: 7, debuff: { frail: 2 } },
       lift: { name: 'Lift the Mountain', intent: B, st: { might: 3 } },
-      crush: { name: 'Mountain Falls', intent: A, dmg: 20 },
+      crush: { name: 'Mountain Falls', intent: A, dmg: 17 },
     },
   },
 
@@ -139,26 +165,27 @@ export const ENEMIES = {
   },
   furnace_imp: {
     name: 'Furnace Imp', zh: '炉魅', glyph: '魅', hp: [24, 28], st: { vengeance: 6 },
-    moves: { cinder: { name: 'Cinders', intent: A, dmg: 4, hits: 2, w: 2 }, stoke: { name: 'Stoke', intent: B, st: { might: 2 }, w: 1 } },
+    moves: { cinder: { name: 'Cinders', intent: A, dmg: 3, hits: 2, w: 2 }, stoke: { name: 'Stoke', intent: B, st: { might: 1 }, w: 1 } },
   },
   alchemist: {
     name: 'Pill Sect Alchemist', zh: '丹宗丹师', glyph: '师', hp: [36, 40],
     pattern: ['tonic', 'acid', 'acid'],
-    moves: { tonic: { name: 'Tonic for All', intent: B, stAll: { might: 2 }, heal: 5 }, acid: { name: 'Acid Pill', intent: 'attackDebuff', dmg: 7, debuff: { exposed: 1 } } },
+    moves: { tonic: { name: 'Tonic for All', intent: B, stAll: { might: 1 }, heal: 5 }, acid: { name: 'Acid Pill', intent: 'attackDebuff', dmg: 7, debuff: { exposed: 1 } } },
   },
   cauldron: {
     name: 'Nine-Mouth Cauldron Beast', zh: '九口鼎兽', glyph: '鼎', hp: [118, 124], elite: true,
     pattern: ['swallow', 'boil', 'spew'],
     moves: {
       swallow: { name: 'Swallow Whole', intent: 'attackDefend', dmg: 8, guard: 14 },
-      boil: { name: 'Boil', intent: B, st: { might: 3 } },
-      spew: { name: 'Spew Slag', intent: A, dmg: 5, hits: 3, add: { id: 'curse_fated', n: 1, to: 'draw' } },
+      boil: { name: 'Boil', intent: B, st: { might: 2 } },
+      spew: { name: 'Spew Slag', intent: A, dmg: 4, hits: 3, add: { id: 'curse_fated', n: 1, to: 'draw' } },
     },
   },
   demon_alchemist: {
     name: 'Demonic Alchemist', zh: '魔丹师', glyph: '魔', hp: [104, 110], elite: true,
     opening: ['brew'], pattern: ['hurl', 'brew', 'hurl', 'hurl'],
-    moves: { brew: { name: 'Brew Imps', intent: 'summon', summon: 'furnace_imp' }, hurl: { name: 'Hurl Poison Pill', intent: 'attackDebuff', dmg: 9, debuff: { bleed: 3 } } },
+    ai: cappedSummoner('demon_alchemist'),
+    moves: { brew: { name: 'Brew Imps', intent: 'summon', summon: 'furnace_imp' }, hurl: { name: 'Hurl Poison Pill', intent: 'attackDebuff', dmg: 9, debuff: { bleed: 1 } } },
   },
   // -- Golden Hearth, second wave: the forge fights back --
   bellows_imp: {
@@ -181,6 +208,7 @@ export const ENEMIES = {
     name: 'Smith of the Ninth Anvil', zh: '九砧铸师', glyph: '砧', hp: [94, 100], elite: true,
     lore: 'He forges blades that walk. Kill the smith and the half-made blades cool where they stand.',
     opening: ['forge'], pattern: ['hammer', 'temper', 'forge', 'hammer'],
+    ai: cappedSummoner('anvil_sage'),
     moves: {
       forge: { name: 'Forge a Living Blade', intent: 'summon', summon: 'living_blade' },
       hammer: { name: 'Anvil Blow', intent: A, dmg: 13 },
@@ -215,9 +243,9 @@ export const ENEMIES = {
     title: 'Fourth Tribulation', lore: 'You sealed your dantian into a furnace. Heaven lights it from the inside.',
     pattern: ['stoke', 'blaze', 'smelt', 'blaze'],
     moves: {
-      stoke: { name: 'Stoke the Heart-Fire', intent: 'defendBuff', guard: 16, st: { might: 3 } },
-      blaze: { name: 'Blaze', intent: A, dmg: 6, hits: 2 },
-      smelt: { name: 'Smelt the Unworthy', intent: 'attackDebuff', dmg: 12, add: { id: 'curse_fated', n: 2, to: 'draw' } },
+      stoke: { name: 'Stoke the Heart-Fire', intent: 'defendBuff', guard: 16, st: { might: 2 } },
+      blaze: { name: 'Blaze', intent: A, dmg: 5, hits: 2 },
+      smelt: { name: 'Smelt the Unworthy', intent: 'attackDebuff', dmg: 10, add: { id: 'curse_fated', n: 2, to: 'draw' } },
     },
   },
 
@@ -243,7 +271,7 @@ export const ENEMIES = {
     lore: 'The Ledger\'s favorite son. Every coincidence in the world bends toward him. He has never once been surprised.',
     opening: ['favor'], pattern: ['dawn', 'dawn', 'ordained', 'favor'],
     moves: {
-      favor: { name: 'Heaven\'s Favor', intent: B, st: { might: 3, ward: 1 }, heal: 10 },
+      favor: { name: 'Heaven\'s Favor', intent: B, st: { might: 2, ward: 1 }, heal: 10 },
       dawn: { name: 'Written Dawn Sword', intent: A, dmg: 7, hits: 2 },
       ordained: { name: 'Ordained Victory', intent: A, dmg: 20 },
     },
@@ -251,6 +279,7 @@ export const ENEMIES = {
   ghost_general: {
     name: 'Drowned Ghost General', zh: '溺鬼将军', glyph: '将', hp: [132, 138], elite: true,
     opening: ['raise'], pattern: ['halberd', 'raise', 'halberd', 'drown'],
+    ai: cappedSummoner('ghost_general'),
     moves: {
       raise: { name: 'Raise the Drowned', intent: 'summon', summon: 'drowned' },
       halberd: { name: 'Halberd Sweep', intent: A, dmg: 13 },
@@ -269,7 +298,7 @@ export const ENEMIES = {
     moves: { mimic: { name: 'Mimic Your Blow', intent: A, dmg: 6 }, veil: { name: 'Fold Into Shade', intent: 'attackDefend', dmg: 4, guard: 6 } },
   },
   unbodied_ghost: {
-    name: 'Unbodied Ghost', zh: '无身鬼', glyph: '无', hp: [30, 34], st: { unbodied: 50 },
+    name: 'Unbodied Ghost', zh: '无身鬼', glyph: '无', hp: [26, 30], st: { unbodied: 50 },
     lore: 'Fists pass through it. Fire, spirits and bleeding wounds do not.',
     moves: { chill: { name: 'Grave Chill', intent: 'attackDebuff', dmg: 6, debuff: { sapped: 1 }, w: 1 }, rake: { name: 'Hollow Rake', intent: A, dmg: 8, w: 2 } },
   },
@@ -277,6 +306,7 @@ export const ENEMIES = {
     name: 'Soul-Binding Hermit', zh: '缚魂隐者', glyph: '缚', hp: [34, 38], st: { soulbond: 2 },
     lore: 'He keeps the souls of drowned travellers on threads. Kill the souls and he feeds on them; kill him and they go free.',
     opening: ['bind'], pattern: ['lash', 'lash', 'bind'],
+    ai: cappedSummoner('soul_binder'),
     onDeath(api) { for (const o of api.enemies()) if (o.id === 'bound_soul') { o.alive = false; o.hp = 0; api.log({ k: 'death', uid: o.uid }); } api.say('The bound souls are set free.'); },
     moves: { bind: { name: 'Bind a Soul', intent: 'summon', summon: 'bound_soul', guard: 6 }, lash: { name: 'Soul Lash', intent: A, dmg: 8 } },
   },
@@ -310,10 +340,10 @@ export const ENEMIES = {
     title: 'Fifth Tribulation', lore: 'Your soul is lit. Heaven sends the wind that blows out lamps.',
     pattern: ['gust', 'howl', 'extinguish', 'gale'],
     moves: {
-      gust: { name: 'Gust', intent: A, dmg: 5, hits: 3 },
-      howl: { name: 'Howling Dark', intent: 'defendBuff', guard: 18, st: { might: 3 } },
+      gust: { name: 'Gust', intent: A, dmg: 4, hits: 3 },
+      howl: { name: 'Howling Dark', intent: 'defendBuff', guard: 18, st: { might: 2 } },
       extinguish: { name: 'Extinguish', intent: 'attackDebuff', dmg: 10, debuff: { frail: 2 }, fn(api) { const sps = api.p.spirits; if (sps.length) { const s = sps.reduce((a, b) => (a.power >= b.power ? a : b)); api.sacrifice(s); api.say('The wind snuffs out a spirit.'); } } },
-      gale: { name: 'Black Gale', intent: A, dmg: 18 },
+      gale: { name: 'Black Gale', intent: A, dmg: 13 },
     },
   },
 
@@ -328,21 +358,21 @@ export const ENEMIES = {
     moves: { graze: { name: 'Graze on Insight', intent: 'defendBuff', guard: 12, st: { might: 2 } }, trample: { name: 'Trample', intent: A, dmg: 9 } },
   },
   illusion_fox: {
-    name: 'Nine-Mirror Fox', zh: '九镜狐', glyph: '狐', hp: [38, 42], st: { ward: 1 },
-    moves: { charm: { name: 'Charm', intent: X, debuff: { sapped: 2, exposed: 1 }, w: 1 }, bite: { name: 'Illusory Bite', intent: A, dmg: 6, hits: 2, w: 2 } },
+    name: 'Nine-Mirror Fox', zh: '九镜狐', glyph: '狐', hp: [34, 38], st: { ward: 1 },
+    moves: { charm: { name: 'Charm', intent: X, debuff: { sapped: 2, exposed: 1 }, w: 1 }, bite: { name: 'Illusory Bite', intent: A, dmg: 5, hits: 2, w: 2 } },
   },
   sect_elder: {
     name: 'Elder of the Clear Bell Pavilion', zh: '清钟阁长老', glyph: '老', hp: [148, 154], elite: true,
     pattern: ['decree', 'bell', 'bell', 'seal'],
     moves: {
       decree: { name: 'Righteous Decree', intent: X, debuff: { frail: 2, sapped: 2 } },
-      bell: { name: 'Bell of Judgment', intent: A, dmg: 12 },
+      bell: { name: 'Bell of Judgment', intent: A, dmg: 15 },
       seal: { name: 'Sealing Formation', intent: 'defendBuff', guard: 24, st: { might: 2 } },
     },
   },
   seed_devourer: {
     name: 'Seed-Devouring Worm', zh: '噬种蠕', glyph: '蠕', hp: [156, 162], elite: true, st: { regrow: 6 },
-    moves: { devour: { name: 'Devour Insight', intent: 'attackDebuff', dmg: 10, w: 2, fn(api) { api.c.insight = Math.max(0, api.c.insight - 2); } }, burrow: { name: 'Burrow', intent: D, guard: 18, w: 1 } },
+    moves: { devour: { name: 'Devour Insight', intent: 'attackDebuff', dmg: 16, w: 2, fn(api) { api.c.insight = Math.max(0, api.c.insight - 2); } }, burrow: { name: 'Burrow', intent: D, guard: 18, w: 1 } },
   },
   // -- Dao Seed, second wave: foes that understand --
   sutra_ape: {
@@ -377,7 +407,7 @@ export const ENEMIES = {
     pattern: ['mirror', 'strike', 'doubt', 'strike'],
     moves: {
       mirror: { name: 'Mirror Your Strength', intent: B, fn(api, e) { const m = api.p.st.might || 0; if (m > 0) api.apply(e, 'might', m, { src: e }); api.guard(14, e); } },
-      strike: { name: 'Your Own Technique', intent: A, dmg: 8, hits: 2 },
+      strike: { name: 'Your Own Technique', intent: A, dmg: 7, hits: 2 },
       doubt: { name: 'Seed of Doubt', intent: 'attackDebuff', dmg: 10, add: { id: 'curse_demon', n: 2, to: 'draw' } },
     },
   },
@@ -394,7 +424,7 @@ export const ENEMIES = {
   },
   chain_warden: {
     name: 'Chain Warden', zh: '锁狱者', glyph: '锁', hp: [56, 60],
-    moves: { chain: { name: 'Chains', intent: A, dmg: 4, hits: 3, w: 2 }, lock: { name: 'Lock Meridians', intent: X, fn(api) { api.nextTurnQi(-1); }, dmg: 5, w: 1 } },
+    moves: { chain: { name: 'Chains', intent: A, dmg: 3, hits: 3, w: 2 }, lock: { name: 'Lock Meridians', intent: X, fn(api) { api.nextTurnQi(-1); }, dmg: 5, w: 1 } },
   },
   law_qilin: {
     name: 'Law-Bearing Qilin', zh: '负律麒麟', glyph: '麒', hp: [176, 184], elite: true, st: { ward: 2 },
@@ -438,7 +468,7 @@ export const ENEMIES = {
     moves: {
       split: { name: 'Divide', intent: 'summon', summon: 'arbiter_shade' },
       yin: { name: 'Yin Verdict', intent: 'attackDebuff', dmg: 9, hits: 2, debuff: { sapped: 1 } },
-      yang: { name: 'Yang Verdict', intent: A, dmg: 22 },
+      yang: { name: 'Yang Verdict', intent: A, dmg: 18 },
       balance: { name: 'Restore Balance', intent: 'defendBuff', guard: 25, st: { might: 3 }, heal: 15 },
     },
   },
@@ -466,10 +496,10 @@ export const ENEMIES = {
     lore: 'He has climbed exactly as the Ledger wrote. He has finally noticed you — the one line Heaven never wrote.',
     opening: ['favor'], pattern: ['dawn', 'domain', 'ordained', 'favor', 'dawn'],
     moves: {
-      favor: { name: 'Heaven\'s Favor', intent: B, st: { might: 4, ward: 1 }, heal: 20 },
+      favor: { name: 'Heaven\'s Favor', intent: B, st: { might: 3, ward: 1 }, heal: 20 },
       dawn: { name: 'Written Dawn Sword', intent: A, dmg: 8, hits: 3 },
       domain: { name: 'Domain of the Destined', intent: 'attackDebuff', dmg: 10, debuff: { sapped: 2, exposed: 2 } },
-      ordained: { name: 'Ordained Victory', intent: A, dmg: 30 },
+      ordained: { name: 'Ordained Victory', intent: A, dmg: 26 },
     },
   },
   domain_lord: {
@@ -502,6 +532,7 @@ export const ENEMIES = {
     name: 'Cartographer of Stolen Lands', zh: '窃地图师', glyph: '图', hp: [256, 266], elite: true, st: { claimed: 6 },
     lore: 'It does not conquer. It surveys, plants a stone, and the land is simply its. Every stone it plants makes it stronger.',
     opening: ['plant'], pattern: ['survey', 'plant', 'annex'],
+    ai: cappedSummoner('cartographer'),
     moves: {
       plant: { name: 'Plant a Boundary Stone', intent: 'summon', summon: 'boundary_stone', guard: 12 },
       survey: { name: 'Survey', intent: 'attackDebuff', dmg: 12, debuff: { exposed: 1 } },
@@ -517,8 +548,8 @@ export const ENEMIES = {
     title: 'Eighth Tribulation', lore: 'You wrote a small world of your own. Heaven answers by dropping its own world on top of it.',
     pattern: ['crack', 'rain', 'press', 'fall'],
     moves: {
-      crack: { name: 'The Sky Cracks', intent: 'defendBuff', guard: 30, st: { might: 4 } },
-      rain: { name: 'Rain of Stars', intent: A, dmg: 4, hits: 5 },
+      crack: { name: 'The Sky Cracks', intent: 'defendBuff', guard: 30, st: { might: 3 } },
+      rain: { name: 'Rain of Stars', intent: A, dmg: 3, hits: 5 },
       press: { name: 'Pressing Heaven', intent: 'attackDebuff', dmg: 12, debuff: { frail: 2, sapped: 1 } },
       fall: { name: 'The Sky Falls', intent: A, dmg: 34 },
     },
@@ -554,8 +585,8 @@ export const ENEMIES = {
     pattern: ['remember', 'strike', 'strike', 'resent'],
     moves: {
       remember: { name: 'I Remember Dying', intent: 'defendBuff', guard: 18, st: { might: 3 } },
-      strike: { name: 'Your Old Technique', intent: A, dmg: 7, hits: 2 },
-      resent: { name: 'Why Did You Live?', intent: 'attackDebuff', dmg: 16, debuff: { sapped: 2 } },
+      strike: { name: 'Your Old Technique', intent: A, dmg: 9, hits: 2 },
+      resent: { name: 'Why Did You Live?', intent: 'attackDebuff', dmg: 20, debuff: { sapped: 2 } },
     },
   },
   // -- Fate Severer, second wave: karma, causality, threads --
@@ -587,6 +618,7 @@ export const ENEMIES = {
     name: 'Loom of Ten Thousand Threads', zh: '万缕命机', glyph: '机', hp: [330, 340], elite: true, st: { threadbound: 10 },
     lore: 'It weaves fates for a living. Its own fate is in the threads: cut them and it unravels.',
     opening: ['spin'], pattern: ['reel', 'knot', 'spin', 'reel'],
+    ai: cappedSummoner('fate_loom'),
     moves: {
       spin: { name: 'Spin Fate Threads', intent: 'summon', summon: ['fate_thread', 'fate_thread'], guard: 14 },
       reel: { name: 'Reel You In', intent: A, dmg: 32 },
@@ -603,10 +635,10 @@ export const ENEMIES = {
     opening: ['ink'], pattern: ['stroke', 'erase', 'stroke', 'write', 'final'],
     moves: {
       ink: { name: 'Prepare the Ink', intent: 'defendBuff', guard: 30, st: { might: 3 } },
-      stroke: { name: 'Stroke of Fate', intent: A, dmg: 9, hits: 2 },
+      stroke: { name: 'Stroke of Fate', intent: A, dmg: 11, hits: 3 },
       erase: { name: 'Erase', intent: 'attackDebuff', dmg: 10, debuff: { frail: 2 }, fn(api) { const c = api.c; const pool = c.discard.filter((x) => !x.temp); if (pool.length) { const inst = api.rng.pick(pool); api.exhaustCard(inst); api.say('The Scribe erases one of your techniques.'); } } },
-      write: { name: 'Write Your Death', intent: X, add: [{ id: 'curse_fated', n: 2, to: 'draw' }, { id: 'curse_brand', n: 1, to: 'draw' }], st: { might: 2 } },
-      final: { name: 'The Final Stroke', intent: A, dmg: 36 },
+      write: { name: 'Write Your Death', intent: X, add: [{ id: 'curse_fated', n: 2, to: 'draw' }, { id: 'curse_brand', n: 1, to: 'draw' }], st: { might: 3 } },
+      final: { name: 'The Final Stroke', intent: A, dmg: 44 },
     },
   },
   the_ledger: {
