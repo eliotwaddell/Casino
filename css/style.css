@@ -68,7 +68,7 @@ h2 { font-size: 1.5rem; } h3 { font-size: 1.1rem; color: var(--ink2); border-bot
 .tb-relics { display: flex; gap: 3px; flex-wrap: wrap; max-width: 40vw; }
 .relic-chip { display: inline-flex; width: 1.7em; height: 1.7em; align-items: center; justify-content: center; background: #2d2922; border: 1px solid var(--gold); color: var(--gold2); border-radius: 50%; font-family: var(--brush); font-size: .85rem; }
 .relic-chip.law { border-color: var(--azure); } .relic-chip.domain { border-color: var(--jade-light); } .relic-chip.seed { border-color: var(--jade-light); color: var(--jade-light); }
-.tb-spacer { flex: 1; }
+.tb-spacer { flex: 1; } .tb-break { display: none; }
 .tb-btn { background: #2d2922; border: 1px solid #4a4337; color: var(--paper); border-radius: 4px; padding: .25em .6em; display: flex; gap: .3em; align-items: center; }
 .tb-btn span { font-family: var(--brush); color: var(--gold2); }
 
@@ -430,7 +430,10 @@ textarea.export { width: 100%; min-height: 160px; font-size: .75rem; }
   .map-head { grid-template-columns: 1fr; padding: .6rem 1rem 0; } .big-glyph { font-size: 56px; }
   .node { width: 58px; height: 58px; } .node .ng { font-size: 24px; } .node.trib { width: 84px; height: 84px; }
   .event { grid-template-columns: 1fr; } .event-art { aspect-ratio: 3/1; } .event-art span { font-size: 64px; }
-  .topbar { gap: .4rem; font-size: .85rem; padding: .3rem .4rem; } .tb-rn small { display: none; } .tb-relics { max-width: 100%; order: 10; width: 100%; }
+  .topbar { gap: .4rem; font-size: .85rem; padding: .3rem .4rem; } .tb-rn small { display: none; } .tb-relics { max-width: none; order: 10; }
+  .tb-realm, .tb-stat { order: 1; } .tb-spacer { order: 2; } .tb-btn { order: 3; } .tb-break { display: block; order: 9; flex-basis: 100%; height: 0; }
+  .tb-pills, .topbar .relic-chip.law, .topbar .relic-chip.domain, .topbar .relic-chip.seed { order: 11; } .tb-stat.align { order: 12; }
+  .topbar .tb-stat .gbar { display: none; } .topbar { column-gap: .5rem; } .tb-btn { padding: .2em .45em; } .tb-rn b, .tb-rn { max-width: 24vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .panel { padding: .8rem; margin: .5rem auto; border-radius: 0; }
   .card-row .card { --card-w: clamp(100px, 28vw, 140px); }
 }

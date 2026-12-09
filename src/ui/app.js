@@ -92,6 +92,7 @@ function topBar(run) {
     h('div.tb-spacer'),
     h('button.tb-btn', { onclick: () => showDeck(run.deck, t('Deck'), run), title: t('Deck (D)') }, icon(uiArt('deck')), String(run.deck.length)),
     h('button.tb-btn', { onclick: () => showMenu(), title: t('Menu (Esc)') }, '☰'),
+    h('div.tb-break'),
   );
 }
 
