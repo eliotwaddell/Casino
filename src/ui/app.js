@@ -211,13 +211,16 @@ function installTooltips() {
     const el = e.target.closest('[data-tip]');
     if (el) showTipFor(el); else hideTip();
   });
-  let lp = null;
+  let lp = null, lpFired = false;
   document.addEventListener('touchstart', (e) => {
     const el = e.target.closest('[data-tip]');
     clearTimeout(lp);
     if (!el) { hideTip(); return; }
-    lp = setTimeout(() => { showTipFor(el); setTimeout(hideTip, 3500); }, 380);
+    lpFired = false;
+    lp = setTimeout(() => { lpFired = true; showTipFor(el); setTimeout(hideTip, 3500); }, 380);
   }, { passive: true });
+  // A long-press reads a tooltip; it must not also count as a tap (e.g. playing a card).
+  document.addEventListener('click', (e) => { if (lpFired) { lpFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('touchend', () => clearTimeout(lp), { passive: true });
   document.addEventListener('touchmove', () => clearTimeout(lp), { passive: true });
 }
