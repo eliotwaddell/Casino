@@ -132,7 +132,7 @@ export const ORIGINS = {
     name: 'Bellringer of the Hourglass Temple', zh: '漏刻寺钟童', path: 'time', unlock: 'origin_hourglass',
     text: 'You rang the hours for monks who claimed time was a river. You suspect it is a wheel.',
     deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'ti_hourglass', 'ti_moment', 'ti_delayed'],
-    relic: 'cracked_hourglass', hp: 52, stones: 40,
+    relic: 'cracked_hourglass', hp: 48, stones: 40,
   },
   lantern: {
     name: 'Lantern-Keeper\'s Child', zh: '守灯人之子', path: 'soul', unlock: 'origin_lantern',
@@ -143,13 +143,13 @@ export const ORIGINS = {
   heir: {
     name: 'Heir of a Fallen Clan', zh: '没落世家子', path: null, unlock: 'origin_heir',
     text: 'Your family was erased from the Ledger in a single line. You still have their seal, their debts, and their enemies.',
-    deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'meridian_burst'],
-    relic: 'clan_seal', hp: 80, stones: 140,
+    deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'meridian_burst', 'curse_debt'],
+    relic: 'clan_seal', hp: 92, stones: 200,
   },
   gambler: {
     name: 'Dice-Hall Foundling', zh: '赌坊弃婴', path: 'fortune', unlock: 'origin_gambler',
     text: 'Left on a gambling table as a stake nobody claimed. You have been winning ever since — mostly.',
     deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'fo_coin', 'fo_dice'],
-    relic: 'seven_star', hp: 60, stones: 70,
+    relic: 'seven_star', hp: 60, stones: 40,
   },
 };

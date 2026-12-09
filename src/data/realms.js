@@ -31,7 +31,7 @@ export const REALMS = [
   },
   {
     n: 4, id: 'hearth', name: 'Golden Hearth', zh: '金炉', glyph: '炉',
-    potency: 1.9, qi: 4, draw: 5, reservoir: 2, hpMul: 2.9, dmgMul: 2.0, layers: 4, maxHpGain: 10, foeHp: 1.2, eliteHp: 1, bossHp: 0.75,
+    potency: 1.9, qi: 4, draw: 5, reservoir: 2, hpMul: 2.9, dmgMul: 1.9, layers: 4, maxHpGain: 10, foeHp: 1.2, eliteHp: 1, bossHp: 0.75,
     lore: 'The dantian is sealed into a furnace. Everything that enters can be smelted into something else.',
     power: 'Furnace — +1 Qi. Once per combat, Smelt a card in hand into Qi.',
     tribulation: 'trib_furnace',
@@ -39,7 +39,7 @@ export const REALMS = [
   },
   {
     n: 5, id: 'lantern', name: 'Lantern Soul', zh: '灯魂', glyph: '魂',
-    potency: 2.3, qi: 4, draw: 6, reservoir: 2, hpMul: 4.6, dmgMul: 2.9, layers: 4, maxHpGain: 12, foeHp: 1.45, eliteHp: 1, bossHp: 0.8,
+    potency: 2.3, qi: 4, draw: 6, reservoir: 2, hpMul: 4.6, dmgMul: 2.75, layers: 4, maxHpGain: 12, foeHp: 1.45, eliteHp: 1, bossHp: 0.75,
     lore: 'The soul is lit like a lamp. It casts a shadow that walks on its own.',
     power: 'Soul Lantern — a Lantern Wisp fights beside you. Draw 6 cards each turn.',
     tribulation: 'trib_lantern',
@@ -47,7 +47,7 @@ export const REALMS = [
   },
   {
     n: 6, id: 'seed', name: 'Dao Seed', zh: '道种', glyph: '种',
-    potency: 2.75, qi: 4, draw: 6, reservoir: 3, hpMul: 7.5, dmgMul: 4.0, layers: 4, maxHpGain: 12, foeHp: 2.0, eliteHp: 1.25, bossHp: 1.2,
+    potency: 2.75, qi: 4, draw: 6, reservoir: 3, hpMul: 7.5, dmgMul: 3.8, layers: 4, maxHpGain: 12, foeHp: 2.0, eliteHp: 1.25, bossHp: 1.2,
     lore: 'Understanding takes root. A cultivator no longer uses a Dao; they begin to grow one.',
     power: 'Dao Seed — playing techniques of your Seed path builds Insight; at 7, the Dao Blossoms.',
     tribulation: 'trib_seed',
@@ -63,7 +63,7 @@ export const REALMS = [
   },
   {
     n: 8, id: 'domain', name: 'Domain Lord', zh: '域主', glyph: '域',
-    potency: 3.8, qi: 5, draw: 6, reservoir: 3, hpMul: 18, dmgMul: 7.6, layers: 4, maxHpGain: 14, foeHp: 2.9, eliteHp: 2.0, bossHp: 3.0,
+    potency: 3.8, qi: 5, draw: 6, reservoir: 3, hpMul: 18, dmgMul: 7.6, layers: 4, maxHpGain: 14, foeHp: 2.9, eliteHp: 2.2, bossHp: 3.0,
     lore: 'Your Law spills outward. Within a certain distance, the world is yours to write.',
     power: 'Domain — choose a Domain that is always unfurled in battle.',
     tribulation: 'trib_domain',
@@ -71,7 +71,7 @@ export const REALMS = [
   },
   {
     n: 9, id: 'sever', name: 'Fate Severer', zh: '断命', glyph: '断',
-    potency: 4.5, qi: 6, draw: 6, reservoir: 4, hpMul: 26, dmgMul: 12, layers: 4, maxHpGain: 20, foeHp: 3.6, eliteHp: 3.0, bossHp: 4.6,
+    potency: 4.5, qi: 6, draw: 6, reservoir: 4, hpMul: 26, dmgMul: 12.5, layers: 4, maxHpGain: 20, foeHp: 3.6, eliteHp: 3.0, bossHp: 5.2,
     lore: 'You can see the threads the Ledger has tied to every living thing. You can cut them.',
     power: 'Sever Fate — +1 Qi. Once per combat, cancel a foe\'s intent and cut away its fate.',
     tribulation: 'trib_scribe',
