@@ -160,3 +160,5 @@ export const REALM_ART = {
   seed: 'sprout', law: 'scales', domain: 'pagoda', sever: 'scissors',
 };
 export const INTRO_ART = 'scroll-unfurled';
+// Life outcomes (end screen and chronicle): death, sovereign, transcend (tear the Ledger).
+export const END_ART = { death: 'grave-flowers', sovereign: 'laurel-crown', transcend: 'burning-book' };

@@ -532,3 +532,4 @@ body.show-hanzi .num-seal { display: none; }
 .bt-emblem { display: flex; justify-content: center; font-size: 120px; color: var(--gold); margin: .5rem auto 0; filter: drop-shadow(0 0 22px rgba(226,192,107,.7)); animation: breathe 3s infinite; }
 .intro-emblem { display: flex; justify-content: center; font-size: 120px; color: var(--crimson); margin: 0 auto; }
 @media (max-width: 700px) { .big-emblem { font-size: 56px; } }
+.bt-emblem.death { color: var(--ink2); filter: none; animation: none; }

@@ -1,5 +1,5 @@
 // Out-of-run screens: title, new life, the Unwritten Page, Codex, Chronicle of lives, settings.
-import { icon, INTRO_ART, pathArt, relicArt, enemyArt } from '../art.js';
+import { icon, INTRO_ART, endArt, pathArt, relicArt, enemyArt } from '../art.js';
 import { h } from '../dom.js';
 import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal, confirmDialog } from '../app.js';
 import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS } from '../../data/index.js';
@@ -180,7 +180,7 @@ registerScreen('history', (root) => {
   root.appendChild(h('div.panel.history', null,
     h('h2', null, t('Chronicle of Former Lives'), ' ', h('span.zh', null, isZh() ? '' : '往世录')),
     m.history.length ? m.history.map((e) => h('details.life', null,
-      h('summary', null, h('span.seal.sm', { class: e.outcome === 'death' ? '' : 'gold' }, e.outcome === 'death' ? '死' : '尊'),
+      h('summary', null, h('span.seal.sm', { class: e.outcome === 'death' ? '' : 'gold' }, h('span.zh-seal', null, e.outcome === 'death' ? '死' : '尊'), icon(endArt(e.outcome === 'death' ? 'death' : 'sovereign'), 'num-seal')),
         h('b', null, ' ' + t('Life {n}', { n: e.life })), ` — ${ORIGINS[e.origin] ? tn(ORIGINS[e.origin]) : e.origin}, ${tn(REALMS[e.realm - 1])}`,
         e.title ? h('span.gold', null, ` · ${e.title}`) : e.deathBy ? h('span.dim', null, ' · ' + t('slain by {by}', { by: tx(e.deathBy) })) : null),
       h('p.small', null, t('Path: {p} · Gaze {g} · {k} foes · greatest blow {m} · +{i} ink · seed {s}', { p: PATHS[e.path] ? tn(PATHS[e.path]) : e.path, g: e.gaze, k: e.stats.kills, m: e.stats.maxHit, i: e.ink, s: e.seed }) + (e.daily ? t(' (daily)') : '')),

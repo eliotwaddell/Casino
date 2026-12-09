@@ -9,7 +9,7 @@ import { sfx, setMood } from '../audio.js';
 import { concludeLife } from '../../core/meta.js';
 import { clearRun } from '../../core/save.js';
 import { t, tn, tz, ct, cto, tx, isZh } from '../../i18n.js';
-import { icon, realmArt, nodeArt, relicArt, pillArt, eventArt } from '../art.js';
+import { icon, realmArt, endArt, nodeArt, relicArt, pillArt, eventArt } from '../art.js';
 
 const act = (fn) => (...a) => { const r = fn(...a); save(); render(); return r; };
 
@@ -309,10 +309,10 @@ registerScreen('end', (root) => {
       ? [h('h1.gold', null, t('Unwritten')), h('p.lore', null, t('The Ledger tears like old silk. For the first time since the world began, a being exists whose fate no one wrote. On the Unwritten Page, in your own hand, there is finally a name.'))]
       : [h('h1.gold', null, t('Sovereign')), h('p.lore', null, t('You sit upon the summit of the Nine Realms. The world bows. Somewhere, a brush writes your title into the Ledger, as it was always going to.'))];
   root.appendChild(h('div.panel.center.end', null,
-    h('div.bt-static-glyph', { class: out === 'death' ? 'death' : 'gold' }, out === 'death' ? '死' : out === 'transcend' ? '无' : '尊'),
+    h('div.bt-static-glyph.zh-seal', { class: out === 'death' ? 'death' : 'gold' }, out === 'death' ? '死' : out === 'transcend' ? '无' : '尊'), icon(endArt(out), 'bt-emblem num-seal' + (out === 'death' ? ' death' : '')),
     ...head,
     s.title ? h('div.title-card', null, h('div.tz', null, s.title.zh), h('div.te', null, isZh() ? '' : s.title.name), h('p', null, tx(s.title.epitaph))) : null,
-    h('div.ink-tally', null, h('h3', null, t('Ink written onto the Page')), s.lines.map(([l, n]) => h('div.tally-line', null, h('span', null, tx(l)), h('b', null, `+${n}`))), h('div.tally-line.total', null, h('span', null, t('Total')), h('b', null, `+${s.ink} 墨`))),
+    h('div.ink-tally', null, h('h3', null, t('Ink written onto the Page')), s.lines.map(([l, n]) => h('div.tally-line', null, h('span', null, tx(l)), h('b', null, `+${n}`))), h('div.tally-line.total', null, h('span', null, t('Total')), h('b', null, `+${s.ink} ${t('Ink')}`))),
     s.unlocked.length ? h('div.unlocks', null, s.unlocked.map((u) => h('p.unlock', null, '✦ ', tx(u)))) : null,
     h('div.stats-row', null,
       stat('Foes slain', run.stats.kills), stat('Greatest blow', run.stats.maxHit), stat('Confluences', run.confFound.length), stat('Heaven\'s Gaze', run.gaze), stat('Techniques', run.deck.length)),
