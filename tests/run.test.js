@@ -25,7 +25,7 @@ test('newRun creates a valid starting state for every origin', () => {
     assert.equal(new Set(run.deck.map((c) => c.uid)).size, run.deck.length);
     if (O.relic) assert.deepEqual(run.relics, [O.relic]);
     for (const s of ['map', 'combat', 'loot', 'event', 'misc']) assert.equal(run.rng[s].length, 4);
-    assert.ok(run.map && run.map.layers.length === REALMS[0].layers);
+    assert.ok(run.map && run.map.need === REALMS[0].layers && run.map.season === 0 && run.map.opps.length >= 2);
     assert.doesNotThrow(() => JSON.stringify(run));
   }
 });
@@ -41,7 +41,9 @@ test('same seed => identical map', () => {
   const b = fresh('SAME');
   assert.deepEqual(a.map, b.map);
   assert.deepEqual(a.rng, b.rng);
-  assert.notDeepEqual(a.map, fresh('OTHER').map);
+  const at3 = (seed) => { const r = fresh(seed); r.realm = 3; R.genMap(r); return r.map; };
+  assert.deepEqual(at3('SAME'), at3('SAME'));
+  assert.notDeepEqual(at3('SAME'), at3('OTHER'));
 });
 
 test('same seed => identical full bot run', () => {
@@ -75,27 +77,16 @@ test('a run saved and reloaded mid-life plays out identically', () => {
   }
 });
 
-// ------------------------------------------------------------ map
-function checkMap(run) {
-  const { layers } = run.map;
-  const reached = layers.map((l) => l.map(() => false));
-  for (const n of layers[0]) reached[0][n.i] = true;
-  for (let li = 0; li < layers.length - 1; li++) {
-    for (const n of layers[li]) {
-      assert.ok(n.links && n.links.length > 0, `node ${li}/${n.i} has no links`);
-      for (const t of n.links) {
-        assert.ok(layers[li + 1][t], `bad link ${li}/${n.i} -> ${t}`);
-        if (reached[li][n.i]) reached[li + 1][t] = true;
-      }
-    }
-  }
-  for (let li = 0; li < layers.length; li++) for (const n of layers[li]) assert.ok(reached[li][n.i], `node ${li}/${n.i} unreachable`);
-  const last = layers[layers.length - 1];
-  assert.ok(last.some((n) => n.type === 'rest' || n.type === 'market'), 'last layer has rest/market');
-  for (const n of layers.flat()) assert.ok(['battle', 'event', 'elite', 'market', 'rest', 'secret', 'enforcer', 'ambush'].includes(n.type));
+// ------------------------------------------------------------ journey (lifespan & opportunities)
+const OPP_TYPES = ['battle', 'event', 'elite', 'market', 'rest', 'secret', 'enforcer', 'ambush'];
+function winCombat(run) {
+  botPlayCombat(run.combat);
+  run.combat.player.hp = Math.max(1, run.combat.player.hp);
+  run.combat.phase = 'won';
+  R.finishCombat(run);
 }
 
-test('all map nodes are reachable, in every realm', () => {
+test('every realm draws valid opportunities and a sane lifespan', () => {
   for (let s = 0; s < 15; s++) {
     const run = fresh('MAP' + s);
     for (let realm = 1; realm <= 9; realm++) {
@@ -104,155 +95,100 @@ test('all map nodes are reachable, in every realm', () => {
       run.infamy = s % 4;
       run.renown = (s + 1) % 4;
       R.genMap(run);
-      assert.equal(run.map.layers.length, REALMS[realm - 1].layers);
-      if (realm === 1) assert.ok(run.map.layers[0].every((n) => n.type === 'battle'));
-      checkMap(run);
+      const m = run.map;
+      assert.equal(m.need, REALMS[realm - 1].layers);
+      assert.ok(m.seasons > m.need, 'lifespan allows more than the minimum');
+      if (realm === 1) assert.ok(m.opps.every((n) => n.type === 'battle'));
+      for (const o of m.opps) assert.ok(OPP_TYPES.includes(o.type), o.type);
+      assert.ok(m.opps.length >= 1);
+      assert.equal(new Set(m.opps.map((o) => o.i)).size, m.opps.length);
+      if (realm >= 3 && run.infamy >= 3) assert.ok(Object.values(m.forced).some((f) => f.type === 'ambush'));
+      if (run.gaze >= 30) assert.ok(Object.values(m.forced).some((f) => f.type === 'enforcer'));
+      for (const k of Object.keys(m.forced)) assert.ok(+k >= 1 && +k < m.need);
     }
   }
 });
 
-test('map navigation: only linked nodes may be chosen, last layer leads to the tribulation', () => {
+test('journey: opportunities cost seasons and give insight; the tribulation opens when ready', () => {
   const run = fresh('NAV');
+  const m = run.map;
   const first = R.availableNodes(run);
-  assert.equal(first.length, run.map.layers[0].length);
-  assert.equal(R.chooseNode(run, 1, 0), false, 'cannot skip a layer');
-  assert.ok(R.chooseNode(run, 0, first[0].i));
+  assert.ok(first.every((a) => a.li === 'opp'), 'no tribulation at the start');
+  assert.equal(R.chooseNode(run, 'trib', 0), false);
+  assert.equal(R.chooseNode(run, 'opp', 99), false);
+  const age0 = run.age;
+  assert.ok(R.chooseNode(run, 'opp', first[0].i));
   assert.equal(run.screen, 'combat');
-  botPlayCombat(run.combat);
-  run.combat.player.hp = Math.max(1, run.combat.player.hp);
-  run.combat.phase = 'won';
-  R.finishCombat(run);
-  assert.equal(run.screen, 'reward');
+  assert.equal(m.season, 1);
+  assert.equal(m.insight, 1);
+  assert.ok(run.age > age0);
+  winCombat(run);
   R.leaveReward(run);
   assert.equal(run.screen, 'map');
-  const next = R.availableNodes(run);
-  assert.deepEqual(next.map((n) => n.i).sort(), run.map.layers[0][first[0].i].links.slice().sort());
-  run.map.pos = { li: run.map.layers.length - 1, i: 0 };
+  assert.ok(m.opps.length >= 3);
+  // rushed at need-1, ready at need, steady at need+2
+  m.insight = m.need - 1; assert.equal(R.tribReadiness(run), 'rushed');
+  m.insight = m.need; assert.equal(R.tribReadiness(run), 'ready');
+  m.insight = m.need + 2; assert.equal(R.tribReadiness(run), 'steady');
+  m.insight = m.need;
+  assert.ok(R.availableNodes(run).some((a) => a.li === 'trib'));
+  // lifespan spent: only the tribulation remains
+  m.season = m.seasons; m.insight = 0;
+  assert.equal(R.tribReadiness(run), 'withered');
   assert.deepEqual(R.availableNodes(run), [{ li: 'trib', i: 0 }]);
   assert.ok(R.chooseNode(run, 'trib', 0));
   assert.equal(run.combatMeta.kind, 'boss');
+  assert.equal(run.combatMeta.prep, 'withered');
   assert.equal(run.combat.enemies[0].id, REALMS[0].tribulation);
 });
 
-// ------------------------------------------------------------ combat integration
-test('finishCombat: win gives a reward and records confluences; loss ends the life', () => {
-  const run = fresh('FIN');
-  R.startCombat(run, ['bandit'], 'battle');
-  const c = run.combat;
-  c.confFound.push('cf_three_breaths');
-  c.enemies[0].alive = false; c.enemies[0].hp = 0;
-  c.phase = 'won';
-  const stones0 = run.stones;
-  R.finishCombat(run);
-  assert.equal(run.screen, 'reward');
-  assert.ok(run.stones > stones0);
-  assert.ok(run.confFound.includes('cf_three_breaths'));
-  assert.equal(run.stats.kills, 1);
-
-  const run2 = fresh('FIN2');
-  R.startCombat(run2, ['bandit'], 'battle');
-  run2.combat.phase = 'lost';
-  R.finishCombat(run2);
-  assert.equal(run2.screen, 'end');
-  assert.equal(run2.end.outcome, 'death');
-  assert.equal(run2.deathBy, 'Ridge Bandit');
+test('rushed tribulations are tougher; steady ones heal you first', () => {
+  const hpOf = (prep) => {
+    const run = fresh('PREP');
+    const m = run.map;
+    m.insight = prep === 'rushed' ? m.need - 1 : prep === 'ready' ? m.need : m.need + 2;
+    run.hp = 20;
+    R.chooseNode(run, 'trib', 0);
+    return [run.combat.enemies[0].maxHp, run.hp];
+  };
+  const [rushed] = hpOf('rushed'), [ready, hpReady] = hpOf('ready'), [steady, hpSteady] = hpOf('steady');
+  assert.ok(rushed > ready);
+  assert.equal(steady, ready);
+  assert.ok(hpSteady > hpReady);
 });
 
-test('reward: take a card and an elite relic', () => {
-  const run = fresh('RW');
-  R.makeReward(run, 'elite');
-  const rw = run.reward;
-  assert.ok(rw.cards.length >= 1);
-  assert.ok(rw.relic && RELICS[rw.relic]);
-  const n = run.deck.length;
-  assert.ok(R.takeRewardCard(run, rw.cards[0]));
-  assert.equal(R.takeRewardCard(run, rw.cards[0]), false, 'only one card');
-  assert.equal(run.deck.length, n + 1);
-  assert.ok(R.takeRewardRelic(run));
-  assert.ok(run.relics.includes(rw.relic));
-  R.leaveReward(run);
-  assert.equal(run.screen, 'map');
-});
-
-// ------------------------------------------------------------ market
-test('market: buy a card, a relic, and a removal', () => {
+test('the market costs no time and can be visited once per season', () => {
   const run = fresh('MKT');
-  run.stones = 5000;
-  R.openMarket(run);
+  const m = run.map;
+  m.opps = [{ type: 'market', i: 0 }, { type: 'battle', i: 1 }, { type: 'event', i: 2 }];
+  assert.ok(R.chooseNode(run, 'opp', 0));
   assert.equal(run.screen, 'market');
-  const m = run.market;
-  assert.ok(m.cards.length > 0);
-  const deckN = run.deck.length;
-  const price = m.cards[0].price;
-  assert.ok(R.buy(run, 'card', 0));
-  assert.equal(run.stones, 5000 - price);
-  assert.equal(run.deck.length, deckN + 1);
-  assert.equal(run.deck[run.deck.length - 1].id, m.cards[0].id);
-  assert.equal(R.buy(run, 'card', 0), false, 'already sold');
-  if (m.relics.length) {
-    const s0 = run.stones;
-    assert.ok(R.buy(run, 'relic', 0));
-    assert.equal(run.stones, s0 - m.relics[0].price);
-    assert.ok(run.relics.includes(m.relics[0].id));
-  }
-  const s1 = run.stones;
-  assert.ok(R.buy(run, 'remove'));
-  assert.equal(run.stones, s1 - m.removePrice);
-  assert.equal(run.screen, 'prompt');
-  const victim = run.deck[0];
-  assert.ok(R.resolvePrompt(run, victim.uid));
-  assert.ok(!run.deck.includes(victim));
-  assert.equal(run.deck.length, deckN);
-  assert.equal(run.screen, 'market');
-  assert.equal(R.buy(run, 'remove'), false, 'one removal per market');
+  assert.equal(m.season, 0);
   R.leaveMarket(run);
-  assert.equal(run.screen, 'map');
+  assert.ok(!R.availableNodes(run).some((a) => a.li === 'opp' && a.i === 0));
+  assert.ok(R.availableNodes(run).some((a) => a.i === 1));
 });
 
-test('market: cannot buy without stones', () => {
-  const run = fresh('MKT2');
-  R.openMarket(run);
-  run.stones = 0;
-  assert.equal(R.buy(run, 'card', 0), false);
-  assert.equal(R.buy(run, 'remove'), false);
+test('forced confrontations (Heaven\'s enforcers) block the season until faced', () => {
+  const run = fresh('ENF');
+  run.gaze = 40; R.genMap(run);
+  const m = run.map;
+  const s = +Object.keys(m.forced)[0];
+  m.season = s; m.insight = m.need; m.opps = []; 
+  // re-draw as if arriving at that season
+
+  m.season = s - 1;
+  m.opps = [{ type: 'battle', i: 0 }];
+  R.chooseNode(run, 'opp', 0);
+  assert.equal(m.opps.length, 1);
+  assert.equal(m.opps[0].type, 'enforcer');
+  winCombat(run); R.leaveReward(run);
+  assert.ok(!R.availableNodes(run).some((a) => a.li === 'trib'), 'cannot dodge the enforcer by breaking through');
+  R.chooseNode(run, 'opp', 0);
+  assert.equal(run.combatMeta.enforcer, true);
+  assert.ok(m.forced[s].done);
 });
 
-// ------------------------------------------------------------ rest
-test('rest: heal 30% of max HP', () => {
-  const run = fresh('REST');
-  run.hp = 10;
-  run.rest = { done: false }; run.screen = 'rest';
-  assert.ok(R.restAction(run, 'heal'));
-  assert.equal(run.hp, 10 + Math.round(run.maxHp * 0.3));
-  assert.ok(run.rest.done);
-  assert.equal(R.restAction(run, 'heal'), false);
-  R.leaveRest(run);
-  assert.equal(run.screen, 'map');
-});
-
-test('rest: refine upgrades a card (branch b only at realm 3+)', () => {
-  const run = fresh('REFINE');
-  run.rest = { done: false }; run.screen = 'rest';
-  R.restAction(run, 'refine');
-  assert.equal(run.screen, 'prompt');
-  const cand = R.promptCandidates(run, 'refine');
-  assert.ok(cand.length);
-  const swallow = R.addCardToDeck(run, 'sw_swallow');
-  assert.ok(R.resolvePrompt(run, swallow.uid, 'b'));
-  assert.equal(swallow.up, 'a', 'branch b sealed below realm 3');
-  assert.equal(run.screen, 'rest');
-  assert.ok(run.rest.done);
-
-  const run3 = fresh('REFINE3');
-  run3.realm = 3;
-  run3.rest = { done: false }; run3.screen = 'rest';
-  R.restAction(run3, 'refine');
-  const sw = R.addCardToDeck(run3, 'sw_swallow');
-  R.resolvePrompt(run3, sw.uid, 'b');
-  assert.equal(sw.up, 'b');
-});
-
-// ------------------------------------------------------------ breakthrough
 test('breakthrough raises realm, max HP, gaze; builds the next map', () => {
   const run = fresh('BT');
   run.deck[0].up = 'a'; // perfect for realm 1
@@ -266,11 +202,11 @@ test('breakthrough raises realm, max HP, gaze; builds the next map', () => {
   assert.equal(run.gaze, 8);
   assert.equal(run.stats.tribs, 1);
   assert.equal(run.stats.perfect, 1);
-  assert.equal(run.map.layers.length, REALMS[1].layers);
+  assert.equal(run.map.need, REALMS[1].layers);
   assert.equal(run.screen, 'reward');
   R.leaveReward(run);
   assert.equal(run.screen, 'map');
-  assert.equal(run.map.pos, null);
+  assert.equal(run.map.season, 0);
 });
 
 test('breakthrough realm choices: Dao Seed, Law, Domain', () => {

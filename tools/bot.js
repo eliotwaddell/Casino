@@ -89,14 +89,18 @@ export function botRunStep(run, meta) {
     case 'map': {
       const av = R.availableNodes(run);
       const r = R.rng(run, 'misc');
-      // prefer rest when hurt
-      let pick = r.pick(av);
-      if (av[0].li !== 'trib') {
-        const nodes = av.map((a) => ({ a, n: run.map.layers[a.li][a.i] }));
-        const hurt = run.hp < run.maxHp * 0.5;
-        const pref = nodes.find((x) => (hurt ? x.n.type === 'rest' : x.n.type === 'elite' && run.hp > run.maxHp * 0.75));
-        if (pref) pick = pref.a;
-      }
+      const trib = av.find((a) => a.li === 'trib');
+      const opps = av.filter((a) => a.li !== 'trib').map((a) => ({ a, n: run.map.opps.find((o) => o.i === a.i) }));
+      const ready = R.tribReadiness(run);
+      const hpPct = run.hp / run.maxHp;
+      let pick = null;
+      if (trib && (!opps.length || ready === 'steady' || (ready === 'ready' && (hpPct > 0.7 || R.seasonsLeft(run) <= 1)))) pick = trib;
+      else if (opps.length) {
+        const hurt = hpPct < 0.5;
+        const pref = opps.find((x) => (hurt ? x.n.type === 'rest' : x.n.type === 'elite' && hpPct > 0.75));
+        const nonMarket = opps.filter((x) => x.n.type !== 'market' || run.stones >= 120);
+        pick = pref ? pref.a : r.pick(nonMarket.length ? nonMarket : opps).a;
+      } else pick = trib;
       R.chooseNode(run, pick.li, pick.i);
       return true;
     }

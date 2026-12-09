@@ -14,15 +14,22 @@ import { icon, realmArt, endArt, nodeArt, relicArt, pillArt, eventArt } from '..
 const act = (fn) => (...a) => { const r = fn(...a); save(); render(); return r; };
 
 const NODE = {
-  battle: ['斗', 'Battle', 'Foes of this realm.'],
-  elite: ['煞', 'Elite', 'A dangerous foe. Defeat it for a treasure.'],
-  event: ['缘', 'Encounter', 'Fate — fortune or calamity.'],
-  market: ['市', 'Market', 'Buy techniques and treasures; pay to forget a technique.'],
-  rest: ['关', 'Seclusion', 'Recuperate, refine a technique, or contemplate your Dao.'],
-  secret: ['秘', 'Secret Realm', 'A hidden place of great reward and great risk.'],
-  enforcer: ['罚', 'Heaven\'s Enforcer', 'Heaven\'s Gaze has fallen here. An Enforcer of the Ordinance waits.'],
-  ambush: ['伏', 'Ambush', 'Someone has been hunting you.'],
+  battle: ['猎', 'Hunt', 'Track down the foes of this realm.'],
+  elite: ['挑', 'Challenge', 'Provoke a dangerous cultivator. Win and claim a treasure.'],
+  event: ['游', 'Wander', 'Travel and meet your fate: fortune or calamity.'],
+  market: ['市', 'Market', 'Buy techniques and treasures, or pay to forget one. It is on your way: no time passes.'],
+  rest: ['关', 'Seclusion', 'Shut the door for a long while: recuperate, refine a technique, or contemplate your Dao.'],
+  secret: ['秘', 'Hidden Realm', 'A sealed place of great reward and great risk.'],
+  enforcer: ['罚', 'Heaven\'s Enforcer', 'Heaven\'s Gaze has found you. An Enforcer of the Ordinance bars your way.'],
+  ambush: ['伏', 'Ambush', 'Someone has been hunting you, and has caught up.'],
 };
+const PREP = {
+  rushed: ['Rushed', 'Your foundation is shaky. The tribulation strikes 15% harder.'],
+  ready: ['Ready', 'Your foundation is sound.'],
+  steady: ['Steady', 'Your foundation is deep. You enter the tribulation rested (+15% HP).'],
+  withered: ['Lifespan spent', 'Your years in this realm are spent. Face the tribulation now, ready or not.'],
+};
+
 
 // ------------------------------------------------------------ remember (start-of-life technique)
 registerScreen('remember', (root) => {
@@ -42,77 +49,76 @@ registerScreen('map', (root) => {
   setRealm(run.realm);
   const Rm = REALMS[run.realm - 1];
   const m = run.map;
-  const avail = R.availableNodes(run);
-  const isAvail = (li, i) => avail.some((a) => a.li === li && a.i === i);
   const head = h('div.map-head', null,
     h('div.realm-title', null, h('span.big-glyph.zh-seal', null, Rm.glyph), icon(realmArt(Rm.id), 'big-emblem num-seal'), h('div', null, h('h2', null, `${tn(Rm)} `, h('span.zh', null, tz(Rm))), h('p.lore', null, ct('realms', Rm.id, 'lore', Rm.lore)))),
     h('div.realm-info', null,
       h('p', null, h('b', null, t('Realm power: ')), ct('realms', Rm.id, 'power', Rm.power)),
       Rm.perfect ? h('p', { class: Rm.perfect.check(run) ? 'ok' : 'dim' }, h('b', null, t('Perfect Breakthrough: ')), ct('realms', Rm.id, 'perfect', Rm.perfect.text), Rm.perfect.check(run) ? ' ✓' : '') : null,
       h('p.dim.small', null, t('Cultivation ×{p} · {q} Qi · Foes ×{h} HP', { p: Rm.potency, q: Rm.qi, h: Rm.hpMul }))));
-  const layers = m.layers.slice();
-  const mapEl = h('div.map');
-  // tribulation at the top
-  const tribAvail = avail.some((a) => a.li === 'trib');
-  const T = ENEMIES[Rm.tribulation];
-  mapEl.appendChild(h('div.map-layer.trib', null, h('button', {
-    class: 'node trib' + (tribAvail ? ' avail' : ''), disabled: !tribAvail,
-    'data-tip': 'txt:' + encodeURIComponent(`<b>${ct('enemies', Rm.tribulation, 'title', T.title) || t('Tribulation')}${t(': ')}${tn(T)}</b><br>${ct('enemies', Rm.tribulation, 'lore', T.lore || '')}<br><i>${t('Survive it to break through to {to}.', { to: run.realm < 9 ? tn(REALMS[run.realm]) : t('the summit') })}</i>`),
-    onclick: act(() => R.chooseNode(run, 'trib', 0)),
-  }, icon(nodeArt('trib'), 'ng'), h('span.nl', null, t('Tribulation')))));
-  for (let li = layers.length - 1; li >= 0; li--) {
-    const row = h('div.map-layer', { 'data-li': li }, layers[li].map((node) => {
-      const [g, label, desc] = NODE[node.type] || ['?', node.type, ''];
-      const here = m.pos && m.pos.li === li && m.pos.i === node.i;
-      const av = isAvail(li, node.i);
-      return h('button', {
-        class: `node n-${node.type}` + (av ? ' avail' : '') + (node.done ? ' done' : '') + (here ? ' here' : ''),
-        disabled: !av, 'data-li': li, 'data-i': node.i,
-        'data-tip': 'txt:' + encodeURIComponent(`<b>${t(label)}</b><br>${t(desc)}`),
-        onclick: () => { act(() => R.chooseNode(run, li, node.i))(); },
-      }, icon(nodeArt(node.type), 'ng'), h('span.nl', null, t(label)));
-    }));
-    mapEl.appendChild(row);
+  const avail = R.availableNodes(run);
+  const isAvail = (i) => avail.some((a) => a.li === 'opp' && a.i === i);
+  const left = R.seasonsLeft(run);
+  const yrs = R.SEASON_YEARS[run.realm - 1];
+  const prep = R.tribReadiness(run);
+  // lifespan track: one bead per season; spent seasons show what you did with them
+  const beads = [];
+  for (const hst of m.history) {
+    const c = R.OPP[hst.type].cost;
+    if (!c) continue;
+    beads.push(h('span', { class: 'bead spent' + (c > 1 ? ' wide' : ''), style: c > 1 ? `flex-grow:${c}` : null, 'data-tip': 'txt:' + encodeURIComponent(t((NODE[hst.type] || [])[1] || hst.type)) }, icon(nodeArt(hst.type), 'bg')));
   }
-  const wrap = h('div.map-wrap', null, h('svg.map-lines', { xmlns: 'http://www.w3.org/2000/svg' }), mapEl);
+  for (let i = 0; i < left; i++) beads.push(h('span', { class: 'bead' + (i >= left - 2 ? ' late' : '') }));
+  const pct = (x) => Math.min(100, (x / (m.need + 2)) * 100);
+  const life = h('div.journey-stats', null,
+    h('div.jstat', null,
+      h('div.jlabel', null, h('b', null, t('Lifespan')), h('span.dim', null, t('Age {a} · {n} seasons left', { a: R.ageNow(run), n: left }))),
+      h('div.beads', { 'data-tip': 'txt:' + encodeURIComponent(t('Each season in this realm lasts about {y} years. When your seasons run out you must face the tribulation, ready or not.', { y: yrs })) }, beads)),
+    h('div.jstat', null,
+      h('div.jlabel', null, h('b', null, t('Insight')), h('span.dim', null, t('{i} / {n} to break through', { i: m.insight, n: m.need }))),
+      h('div.insight', { 'data-tip': 'txt:' + encodeURIComponent(t('Insight comes from experience. At {r} you may rush the tribulation; at {n} you are ready; at {s} you enter it steady and rested.', { r: m.need - 1, n: m.need, s: m.need + 2 })) },
+        h('div.fill', { style: `width:${pct(m.insight)}%` }),
+        h('i.mark.rushed', { style: `left:${pct(m.need - 1)}%` }), h('i.mark.ready', { style: `left:${pct(m.need)}%` }), h('i.mark.steady', { style: `left:${pct(m.need + 2)}%` }))));
+  const forced = m.opps.length === 1 && m.opps[0].forced != null;
+  const opps = h('div.opps', null, left > 0 ? m.opps.map((o) => {
+    const [, label, desc] = NODE[o.type] || ['?', o.type, ''];
+    const spec = R.OPP[o.type];
+    const av = isAvail(o.i);
+    return h('button', {
+      class: `opp n-${o.type}` + (o.used ? ' used' : '') + (o.forced != null ? ' forced' : ''), disabled: !av,
+      onclick: act(() => R.chooseNode(run, 'opp', o.i)),
+    }, icon(nodeArt(o.type), 'opp-art'),
+      h('div.opp-body', null,
+        h('div.opp-name', null, t(label)),
+        h('div.opp-desc', null, t(desc)),
+        h('div.opp-tags', null,
+          h('span.tag.time', null, spec.cost ? t(spec.cost > 1 ? '{n} seasons' : '{n} season', { n: spec.cost }) : t('No time')),
+          spec.gain ? h('span.tag.gain', null, t('+{n} insight', { n: spec.gain })) : null,
+          o.forced != null ? h('span.tag.warn', null, t('Unavoidable')) : null)));
+  }) : null);
+  const T = ENEMIES[Rm.tribulation];
+  const tribAvail = avail.some((a) => a.li === 'trib');
+  const pr = PREP[prep];
+  const trib = h('div', { class: 'trib-panel' + (prep ? ' ' + prep : '') },
+    h('button', {
+      class: 'btn trib-btn', disabled: !tribAvail,
+      'data-tip': 'txt:' + encodeURIComponent(`<b>${ct('enemies', Rm.tribulation, 'title', T.title) || t('Tribulation')}${t(': ')}${tn(T)}</b><br>${ct('enemies', Rm.tribulation, 'lore', T.lore || '')}<br><i>${t('Survive it to break through to {to}.', { to: run.realm < 9 ? tn(REALMS[run.realm]) : t('the summit') })}</i>`),
+      onclick: act(() => R.chooseNode(run, 'trib', 0)),
+    }, icon(nodeArt('trib'), 'ng'), h('span', null, t('Attempt Breakthrough'))),
+    h('p.small', null, pr ? [h('b', null, t(pr[0]) + t(': ')), t(pr[1])]
+      : forced ? t('Deal with what blocks your path first.')
+      : t('Gather {n} more insight before you can face the tribulation.', { n: m.need - 1 - m.insight })));
   root.appendChild(head);
-  root.appendChild(wrap);
+  root.appendChild(h('div.journey', null, life, h('h3.opps-title', null, forced ? t('Your path is blocked') : left > 0 ? t('This season, you may…') : t('Your years here are spent')), opps, trib));
   const future = run.future.filter((f) => !f.done);
   root.appendChild(h('div.map-foot', null,
     h('button.btn.ghost', { onclick: () => showChronicle(run) }, t('Chronicle')),
     future.length ? h('span.dim.small', null, t(future.length > 1 ? 'Fate is gathering: {n} consequences await you.' : 'Fate is gathering: {n} consequence await you.', { n: future.length })) : null,
     run.gaze >= 30 ? h('span.warn.small', null, t('Heaven\'s Gaze rests on you: Enforcers roam, tribulations grow harsher.')) : null));
-  requestAnimationFrame(() => drawLines(wrap, run));
   onKey((e) => {
     const n = Number(e.key);
     if (n >= 1 && n <= avail.length) { const a = avail[n - 1]; act(() => R.chooseNode(run, a.li, a.i))(); }
   });
 });
-
-function drawLines(wrap, run) {
-  const svg = wrap.querySelector('svg');
-  if (!svg) return;
-  const wr = wrap.getBoundingClientRect();
-  svg.setAttribute('width', wr.width); svg.setAttribute('height', wr.height);
-  const m = run.map;
-  const center = (el) => { const r = el.getBoundingClientRect(); return [r.left - wr.left + r.width / 2, r.top - wr.top + r.height / 2]; };
-  let paths = '';
-  for (let li = 0; li < m.layers.length; li++) {
-    for (const node of m.layers[li]) {
-      const a = wrap.querySelector(`.node[data-li="${li}"][data-i="${node.i}"]`);
-      if (!a) continue;
-      const targets = li === m.layers.length - 1 ? [wrap.querySelector('.node.trib')] : node.links.map((i) => wrap.querySelector(`.node[data-li="${li + 1}"][data-i="${i}"]`));
-      for (const b of targets) {
-        if (!b) continue;
-        const [x1, y1] = center(a), [x2, y2] = center(b);
-        const mx = (x1 + x2) / 2 + (Math.sin(x1 + y2) * 14);
-        const walked = node.done && (b.classList.contains('done') || b.classList.contains('here'));
-        paths += `<path d="M${x1},${y1} Q${mx},${(y1 + y2) / 2} ${x2},${y2}" class="${walked ? 'walked' : ''}"/>`;
-      }
-    }
-  }
-  svg.innerHTML = paths;
-}
 
 // ------------------------------------------------------------ reward
 registerScreen('reward', (root) => {

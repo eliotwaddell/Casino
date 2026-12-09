@@ -41,6 +41,15 @@ export function loadRun() {
 function migrateRun(run) {
   // future versions: transform older run shapes here. Unknown versions are discarded safely.
   if (run && run.v === undefined) return null;
+  if (run && run.v === 1) {
+    // v1 used a branching node map; v2 walks a lifespan of seasons. Restart the current realm's journey.
+    if (run.map && run.map.layers) {
+      run.map = { season: 0, seasons: run.map.layers.length + 3, insight: 0, need: run.map.layers.length, opps: [{ type: 'battle', i: 0 }, { type: 'event', i: 1 }, { type: 'rest', i: 2 }], forced: {}, history: [], pos: null, trib: { done: false, active: !!(run.map.trib && run.map.trib.active) } };
+    }
+    for (const f of run.future || []) if (f.then && !f.then.type) f.thenDone = true;
+    if (run.age == null) run.age = 16;
+    run.v = 2;
+  }
   return run && run.v <= RUN_VERSION ? run : null;
 }
 export function saveRun(run) { if (!run) { del(RUN_KEY); return; } set(RUN_KEY, JSON.stringify(run)); }

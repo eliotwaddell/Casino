@@ -6,7 +6,7 @@ import { Rng, makeRngState, newSeed } from './rng.js';
 import { createCombat, combatResult } from './combat.js';
 import { scrutinyMods } from './meta.js';
 
-export const RUN_VERSION = 1;
+export const RUN_VERSION = 2;
 const STREAMS = ['map', 'combat', 'loot', 'event', 'misc'];
 
 export function rng(run, stream) { return new Rng(run.rng[stream]); }
@@ -76,89 +76,104 @@ export function rememberTechnique(run, id) {
 }
 
 // ---------------------------------------------------------------- map
+// ---------------------------------------------------------------- the journey (lifespan & opportunities)
+// Each realm is a stretch of your life. Every season you are offered a few drawn opportunities;
+// each costs time and yields insight. Once your insight suffices you choose when to face the tribulation:
+// rushed (foes harsher), ready, or steady (you enter rested). When your lifespan runs out you must face it.
 const NODE_W = { battle: 42, event: 26, elite: 11, market: 8, rest: 9, secret: 6 };
+export const OPP = {
+  battle: { cost: 1, gain: 1 }, elite: { cost: 1, gain: 2 }, event: { cost: 1, gain: 1 }, secret: { cost: 1, gain: 1 },
+  market: { cost: 0, gain: 0 }, rest: { cost: 2, gain: 2 }, enforcer: { cost: 1, gain: 2 }, ambush: { cost: 1, gain: 2 },
+};
+/** years per season in each realm: the higher you climb, the longer you live and the slower time feels */
+export const SEASON_YEARS = [1, 2, 4, 8, 15, 30, 60, 120, 250];
+export const START_AGE = 16;
 
 export function genMap(run) {
   const R = realmDef(run);
   const r = rng(run, 'map');
-  const layers = [];
-  const n = R.layers;
-  for (let li = 0; li < n; li++) {
-    const width = li === 0 && run.realm === 1 ? 2 : r.chance(0.5) ? 3 : 2;
-    const layer = [];
-    for (let i = 0; i < width; i++) {
-      let type;
-      if (run.realm === 1 && li === 0) type = 'battle';
-      else {
-        type = r.weighted(Object.keys(NODE_W), (k) => {
-          if (k === 'elite' && li === 0) return 0;
-          if (k === 'secret' && run.realm < 2) return 0;
-          if ((k === 'rest' || k === 'market') && li === 0) return 2;
-          if (k === 'rest' && li === n - 1) return 30;
-          return NODE_W[k];
-        });
-      }
-      layer.push({ type, i, li, done: false });
-    }
-    // avoid all-identical layers
-    if (layer.length > 1 && layer.every((x) => x.type === layer[0].type) && li > 0) layer[1].type = layer[0].type === 'event' ? 'battle' : 'event';
-    layers.push(layer);
-  }
-  // final layer before the tribulation guarantees a rest or market
-  const last = layers[n - 1];
-  if (!last.some((x) => x.type === 'rest' || x.type === 'market')) last[r.int(last.length)].type = 'rest';
-  // links: each node links to 1-2 nodes in the next layer
-  for (let li = 0; li < n - 1; li++) {
-    const a = layers[li], b = layers[li + 1];
-    for (const node of a) {
-      const pos = node.i / Math.max(1, a.length - 1);
-      const target = Math.round(pos * (b.length - 1));
-      const links = new Set([target]);
-      if (r.chance(0.55)) links.add(Math.max(0, Math.min(b.length - 1, target + (r.chance(0.5) ? 1 : -1))));
-      node.links = [...links];
-    }
-    // ensure every b node reachable
-    for (const bn of b) if (!a.some((x) => x.links.includes(bn.i))) a[Math.min(a.length - 1, Math.round((bn.i / Math.max(1, b.length - 1)) * (a.length - 1)))].links.push(bn.i);
-  }
-  for (const node of layers[n - 1]) node.links = [0];
-  // Heaven's Gaze: enforcers replace a battle
-  if (run.gaze >= 30) {
-    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
-    if (cands.length) r.pick(cands).type = 'enforcer';
-  }
-  // Infamy / Renown ambushers
-  if (run.infamy >= 3 && run.realm >= 3) {
-    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
-    if (cands.length) { const nd = r.pick(cands); nd.type = 'ambush'; nd.hunter = 'righteous_avenger'; }
-  }
-  if (run.renown >= 3 && run.realm >= 3) {
-    const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
-    if (cands.length) { const nd = r.pick(cands); nd.type = 'ambush'; nd.hunter = 'demon_assassin'; }
-  }
-  run.map = { layers, pos: null, trib: { done: false } };
+  const need = R.layers;
+  const seasons = R.layers + 3;
+  const forced = {};
+  const slot = () => { const free = []; for (let s = 1; s < need; s++) if (!forced[s]) free.push(s); return free.length ? r.pick(free) : null; };
+  if (run.gaze >= 30) { const s = slot(); if (s != null) forced[s] = { type: 'enforcer' }; }
+  if (run.infamy >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'righteous_avenger' }; }
+  if (run.renown >= 3 && run.realm >= 3) { const s = slot(); if (s != null) forced[s] = { type: 'ambush', hunter: 'demon_assassin' }; }
+  if (run.age == null) run.age = START_AGE;
+  run.map = { season: 0, seasons, insight: 0, need, opps: [], forced, history: [], pos: null, trib: { done: false } };
+  drawOpps(run);
 }
+
+function drawOpps(run) {
+  const m = run.map;
+  const r = rng(run, 'map');
+  const fk = Object.keys(m.forced).find((k) => +k <= m.season && !m.forced[k].done);
+  if (fk != null && m.season < m.seasons) { const f = m.forced[fk]; m.opps = [{ type: f.type, i: 0, hunter: f.hunter, forced: fk }]; return; }
+  const n = run.realm >= 5 ? 4 : 3;
+  const types = [];
+  if (run.realm === 1 && m.season === 0) types.push('battle', 'battle');
+  else {
+    while (types.length < n) {
+      const t = r.weighted(Object.keys(NODE_W), (k) => {
+        if (k === 'elite' && m.season === 0) return 0;
+        if (k === 'secret' && run.realm < 2) return 0;
+        if (k === 'rest' && m.seasons - m.season < 2) return 0;
+        const same = types.filter((x) => x === k).length;
+        if (same >= (k === 'battle' ? 2 : 1)) return 0;
+        return NODE_W[k];
+      });
+      types.push(t);
+    }
+    // once you near readiness, a quiet place to prepare is always on offer
+    if (m.insight >= m.need - 2 && m.seasons - m.season >= 2 && !types.includes('rest')) types[types.length - 1] = 'rest';
+  }
+  m.opps = types.map((type, i) => ({ type, i }));
+}
+
+/** how ready you are for the tribulation: null (not yet), 'rushed', 'ready', 'steady' or 'withered' (lifespan spent) */
+export function tribReadiness(run) {
+  const m = run.map;
+  if (!m) return null;
+  const left = m.seasons - m.season;
+  if (left <= 0) return m.insight >= m.need ? (m.insight >= m.need + 2 ? 'steady' : 'ready') : 'withered';
+  if (m.insight >= m.need + 2) return 'steady';
+  if (m.insight >= m.need) return 'ready';
+  if (m.insight >= m.need - 1) return 'rushed';
+  return null;
+}
+export function seasonsLeft(run) { return run.map ? Math.max(0, run.map.seasons - run.map.season) : 0; }
+export function ageNow(run) { return Math.floor(run.age == null ? START_AGE : run.age); }
 
 export function availableNodes(run) {
   const m = run.map;
-  if (!m) return [];
-  if (!m.pos) return m.layers[0].map((n) => ({ li: 0, i: n.i }));
-  const cur = m.layers[m.pos.li][m.pos.i];
-  if (m.pos.li >= m.layers.length - 1) return [{ li: 'trib', i: 0 }];
-  return cur.links.map((i) => ({ li: m.pos.li + 1, i }));
+  if (!m || !m.opps) return [];
+  const out = [];
+  if (seasonsLeft(run) > 0) for (const o of m.opps) if (!o.used && (o.cost == null ? OPP[o.type].cost : o.cost) <= seasonsLeft(run)) out.push({ li: 'opp', i: o.i });
+  if (tribReadiness(run) && !(m.opps.length === 1 && m.opps[0].forced != null && seasonsLeft(run) > 0)) out.push({ li: 'trib', i: 0 });
+  return out;
 }
 
 export function chooseNode(run, li, i) {
   if (run.screen !== 'map') return false;
   const avail = availableNodes(run);
   if (!avail.some((a) => a.li === li && a.i === i)) return false;
-  // forced future events (consequences) trigger before the node
-  const forced = run.future.find((f) => f.realm <= run.realm && !f.done);
   if (li === 'trib') { enterTribulation(run); return true; }
-  run.map.pos = { li, i };
-  const node = run.map.layers[li][i];
-  node.done = true;
-  if (forced) { forced.done = true; forced.then = { li, i }; startEvent(run, forced.event); return true; }
-  enterNode(run, node);
+  const m = run.map;
+  const node = m.opps.find((o) => o.i === i);
+  const spec = OPP[node.type];
+  // forced future events (consequences) trigger before the opportunity
+  const forced = run.future.find((f) => f.realm <= run.realm && !f.done);
+  m.history.push({ type: node.type, season: m.season });
+  m.insight += spec.gain;
+  if (spec.cost > 0) {
+    m.season += spec.cost;
+    run.age = (run.age == null ? START_AGE : run.age) + spec.cost * SEASON_YEARS[run.realm - 1];
+    if (node.forced != null) m.forced[node.forced].done = true;
+    drawOpps(run);
+  } else node.used = true;
+  const go = { type: node.type, hunter: node.hunter };
+  if (forced) { forced.done = true; forced.then = go; startEvent(run, forced.event); return true; }
+  enterNode(run, go);
   return true;
 }
 
@@ -191,8 +206,13 @@ export function startEncounter(run, kind) {
 
 export function enterTribulation(run) {
   const R = realmDef(run);
+  const prep = tribReadiness(run) || 'withered';
   run.map.trib.active = true;
-  startCombat(run, [R.tribulation], 'boss');
+  run.map.trib.prep = prep;
+  if (prep === 'steady') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * 0.15));
+  const missing = Math.max(0, run.map.need - run.map.insight);
+  const bossMul = prep === 'rushed' ? 1.15 : prep === 'withered' ? 1.15 + 0.15 * missing : 1;
+  startCombat(run, [R.tribulation], 'boss', { prep, bossMul });
 }
 
 export function startCombat(run, enemies, kind, extra = {}) {
@@ -201,7 +221,7 @@ export function startCombat(run, enemies, kind, extra = {}) {
   let dmgMul = mods.dmgMul;
   const RD = REALMS[run.realm - 1];
   if (kind === 'elite') hpMul *= mods.eliteMul * (RD.eliteHp || 1);
-  if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300) * (RD.bossHp || 1); }
+  if (kind === 'boss') { hpMul *= mods.bossMul * (1 + run.gaze / 300) * (RD.bossHp || 1) * (extra.bossMul || 1); }
   else hpMul *= (1 + run.gaze / 700) * (RD.foeHp || 1);
   const C = CONSTITUTIONS[run.constitution];
   const c = createCombat({
@@ -377,7 +397,7 @@ export function returnToMap(run) {
   run.screen = 'map';
   // pending scheduled future event as "then" from forced flow
   const f = run.future.find((x) => x.done && x.then && !x.thenDone);
-  if (f) { f.thenDone = true; const node = run.map.layers[f.then.li][f.then.i]; enterNode(run, node); }
+  if (f) { f.thenDone = true; if (f.then.type) enterNode(run, f.then); }
 }
 
 // ---------------------------------------------------------------- rest (seclusion)
