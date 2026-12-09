@@ -153,3 +153,10 @@ export const EVENT_KEYWORDS = [
   ['ghost', 'floating-ghost'], ['demon', 'devil-mask'], ['domain', 'castle'], ['crown', 'imperial-crown'], ['beggar', 'bowl-of-rice'],
 ];
 export const EVENT_DEFAULT = 'scroll-unfurled';
+
+// Realm emblems: shown in place of the realm's calligraphy glyph when Chinese display is off.
+export const REALM_ART = {
+  kindling: 'candle-flame', vein: 'river', jade: 'crystal-growth', hearth: 'cauldron', lantern: 'lantern-flame',
+  seed: 'sprout', law: 'scales', domain: 'pagoda', sever: 'scissors',
+};
+export const INTRO_ART = 'scroll-unfurled';

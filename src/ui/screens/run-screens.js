@@ -9,7 +9,7 @@ import { sfx, setMood } from '../audio.js';
 import { concludeLife } from '../../core/meta.js';
 import { clearRun } from '../../core/save.js';
 import { t, tn, tz, ct, cto, tx, isZh } from '../../i18n.js';
-import { icon, nodeArt, relicArt, pillArt, eventArt } from '../art.js';
+import { icon, realmArt, nodeArt, relicArt, pillArt, eventArt } from '../art.js';
 
 const act = (fn) => (...a) => { const r = fn(...a); save(); render(); return r; };
 
@@ -44,7 +44,7 @@ registerScreen('map', (root) => {
   const avail = R.availableNodes(run);
   const isAvail = (li, i) => avail.some((a) => a.li === li && a.i === i);
   const head = h('div.map-head', null,
-    h('div.realm-title', null, h('span.big-glyph', null, Rm.glyph), h('div', null, h('h2', null, `${tn(Rm)} `, h('span.zh', null, tz(Rm))), h('p.lore', null, ct('realms', Rm.id, 'lore', Rm.lore)))),
+    h('div.realm-title', null, h('span.big-glyph.zh-seal', null, Rm.glyph), icon(realmArt(Rm.id), 'big-emblem num-seal'), h('div', null, h('h2', null, `${tn(Rm)} `, h('span.zh', null, tz(Rm))), h('p.lore', null, ct('realms', Rm.id, 'lore', Rm.lore)))),
     h('div.realm-info', null,
       h('p', null, h('b', null, t('Realm power: ')), ct('realms', Rm.id, 'power', Rm.power)),
       Rm.perfect ? h('p', { class: Rm.perfect.check(run) ? 'ok' : 'dim' }, h('b', null, t('Perfect Breakthrough: ')), ct('realms', Rm.id, 'perfect', Rm.perfect.text), Rm.perfect.check(run) ? ' ✓' : '') : null,
@@ -265,7 +265,7 @@ registerScreen('breakthrough', (root) => {
     choiceEl = h('div', null, h('h3', null, t({ seed: 'Plant your Dao Seed', law: 'Choose the Law you will bear', domain: 'Unfurl your Domain' }[choice.kind])), h('div.choices', null, opts));
   }
   root.appendChild(h('div.panel.center.breakthrough', null,
-    h('div.bt-static-glyph', null, T.glyph),
+    h('div.bt-static-glyph.zh-seal', null, T.glyph), icon(realmArt(T.id), 'bt-emblem num-seal'),
     h('h1', null, tn(T), ' ', h('span.zh', null, tz(T))),
     bt.perfect ? h('p.perfect', null, t('Perfect Breakthrough — Heaven grants you a treasure.')) : null,
     h('p.lore', null, ct('realms', T.id, 'lore', T.lore)),

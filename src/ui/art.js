@@ -25,6 +25,8 @@ export function intentArt(k) { return M.INTENT_ART[k] || M.INTENT_ART.unknown; }
 export function uiArt(k) { return M.UI_ART[k]; }
 export function spiritArt(k) { return M.SPIRIT_ART[k] || 'floating-ghost'; }
 export const PLAYER_ART = M.PLAYER_ART;
+export function realmArt(id) { return M.REALM_ART[id] || 'yin-yang'; }
+export const INTRO_ART = M.INTRO_ART;
 
 /** SVG markup for an icon name (empty string if unknown). */
 export function iconSVG(name, cls = '') {

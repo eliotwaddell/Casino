@@ -1,5 +1,5 @@
 // Out-of-run screens: title, new life, the Unwritten Page, Codex, Chronicle of lives, settings.
-import { icon, pathArt, relicArt, enemyArt } from '../art.js';
+import { icon, INTRO_ART, pathArt, relicArt, enemyArt } from '../art.js';
 import { h } from '../dom.js';
 import { App, registerScreen, render, save, setRun, applySettings, modal, closeModal, confirmDialog } from '../app.js';
 import { CARDS, CARD_LIST, RELICS, ORIGINS, CONSTITUTIONS, CONFLUENCES, ENEMIES, PATHS, REALMS } from '../../data/index.js';
@@ -74,7 +74,7 @@ registerScreen('intro', (root) => {
   ].map((l) => t(l));
   let i = 0;
   const p = h('p.intro-line');
-  const box = h('div.intro', null, h('div.intro-glyph', null, '页'), p, h('button.btn.ghost', { onclick: next }, t('Continue')), h('button.btn.link', { onclick: done }, t('Skip')));
+  const box = h('div.intro', null, h('div.intro-glyph.zh-seal', null, '页'), icon(INTRO_ART, 'intro-emblem num-seal'), p, h('button.btn.ghost', { onclick: next }, t('Continue')), h('button.btn.link', { onclick: done }, t('Skip')));
   root.appendChild(box);
   function show() { p.textContent = lines[i]; p.classList.remove('fade'); void p.offsetWidth; p.classList.add('fade'); }
   function next() { i++; if (i >= lines.length) done(); else show(); }
