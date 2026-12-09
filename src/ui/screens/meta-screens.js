@@ -122,7 +122,7 @@ registerScreen('page', (root) => {
   const list = Object.entries(RECOLLECTIONS);
   root.appendChild(h('div.panel.page', null,
     h('div.page-head', null,
-      h('div.page-glyph', null, '页'),
+      h('div.page-glyph.zh-seal', null, '页'), icon(INTRO_ART, 'page-emblem num-seal'),
       h('div', null, h('h2', null, t('The Unwritten Page'), ' ', h('span.zh', null, isZh() ? '' : '无字页')),
         h('p.lore', null, m.lives ? t(m.lives > 1 ? '{n} lines of ink cover the page — each one a life that truly happened. The ink can be spent: memories bleed from it into your next life.' : '{n} line of ink cover the page — each one a life that truly happened. The ink can be spent: memories bleed from it into your next life.', { n: m.lives }) : t('A blank leaf torn from the Ledger of Heaven. Every life you lose will be written here.')),
         h('p.ink-count', null, h('b', null, `${m.ink}`), ' ' + t('Ink')))),
@@ -154,7 +154,7 @@ registerScreen('codex', (root) => {
     const byPath = {};
     for (const c of CARD_LIST) if (c.rarity !== 'special') (byPath[c.path] = byPath[c.path] || []).push(c);
     body = h('div', null, Object.entries(byPath).map(([p, cs]) => h('div', null, h('h3', null, tn(PATHS[p]), ' ', h('span.zh', null, tz(PATHS[p]))), h('p.dim.small', null, ct('paths', p, 'desc', PATHS[p].desc)),
-      h('div.card-grid', null, cs.map((c) => (m.codex.cards[c.id] ? renderCard({ id: c.id }, { discovered: m.codex.confs }) : h('div.card.unknown', null, h('div.card-art', null, '?'))))))));
+      h('div.card-grid', null, cs.map((c) => (m.codex.cards[c.id] ? renderCard({ id: c.id }, { discovered: m.codex.confs }) : h('div.card.unknown', { class: 'path-' + c.path }, h('div.card-name', null, '???'), icon(pathArt(c.path), 'unk-art'))))))));
   } else if (tab === 'confs') {
     body = h('div.conf-list', null, CONFLUENCES.map((cf) => {
       const found = !!m.codex.confs[cf.id];
@@ -171,7 +171,7 @@ registerScreen('codex', (root) => {
       ? h('div.relic-entry', null, h('span.relic-big', null, icon(enemyArt(id, e))), h('div', null, h('b', null, tn(e)), ' ', h('span.zh', null, tz(e)), e.lore ? h('p', null, ct('enemies', id, 'lore', e.lore)) : null))
       : h('div.relic-entry.unknown', null, h('span.relic-big', null, '?'), h('div', null, h('b', null, '???'))))));
   }
-  root.appendChild(h('div.panel.codex', null, h('h2', null, t('Codex'), ' ', h('span.zh', null, isZh() ? '' : '典籍')), tabs, body, h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
+  root.appendChild(h('div.panel.codex', null, h('div.codex-head', null, h('h2', null, t('Codex'), ' ', h('span.zh', null, isZh() ? '' : '典籍')), h('button.btn.ghost.sm', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))), tabs, body, h('button.btn.ghost', { onclick: () => { App.view = 'title'; render(); } }, t('Back'))));
 });
 
 // ------------------------------------------------------------ history

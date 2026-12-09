@@ -533,3 +533,8 @@ body.show-hanzi .num-seal { display: none; }
 .intro-emblem { display: flex; justify-content: center; font-size: 120px; color: var(--crimson); margin: 0 auto; }
 @media (max-width: 700px) { .big-emblem { font-size: 56px; } }
 .bt-emblem.death { color: var(--ink2); filter: none; animation: none; }
+.page-emblem { font-size: 110px; color: var(--crimson); display: flex; align-items: center; }
+.codex-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.codex .card-grid .card { --card-w: clamp(96px, 9vw, 124px); }
+.card.unknown .card-name { color: var(--ink3); margin-top: .4em; }
+.card.unknown .unk-art { position: absolute; left: 0; right: 0; top: 38%; display: flex; justify-content: center; font-size: calc(var(--card-w) * .45); color: var(--ink3); opacity: .28; }
