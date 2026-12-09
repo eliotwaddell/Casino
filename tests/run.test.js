@@ -131,7 +131,8 @@ test('map navigation: only linked nodes may be chosen, last layer leads to the t
   assert.deepEqual(R.availableNodes(run), [{ li: 'trib', i: 0 }]);
   assert.ok(R.chooseNode(run, 'trib', 0));
   assert.equal(run.combatMeta.kind, 'boss');
-  assert.equal(run.combat.enemies[0].id, REALMS[0].tribulation);
+  assert.equal(run.combat.enemies[0].id, R.tribulationOf(run));
+  assert.ok(REALMS[0].tribulations.includes(run.combat.enemies[0].id));
 });
 
 // ------------------------------------------------------------ combat integration

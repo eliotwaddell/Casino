@@ -135,7 +135,24 @@ export function genMap(run) {
     const cands = layers.slice(1).flat().filter((x) => x.type === 'battle');
     if (cands.length) { const nd = r.pick(cands); nd.type = 'ambush'; nd.hunter = 'demon_assassin'; }
   }
-  run.map = { layers, pos: null, trib: { done: false } };
+  run.map = { layers, pos: null, trib: { done: false, id: pickTribulation(run) } };
+}
+
+/**
+ * Which Tribulation ends this realm in this life. Each realm lists every Tribulation that may await it
+ * (REALMS[].tribulations); one is drawn per life and realm from the run seed on its own derived stream, so
+ * the map, combat and loot streams are untouched and a seed (or daily trial) always meets the same one.
+ */
+export function pickTribulation(run, realm = run.realm) {
+  const R = REALMS[realm - 1];
+  const list = R.tribulations && R.tribulations.length ? R.tribulations : [R.tribulation];
+  return list[new Rng(makeRngState(`${run.seed}:trib:${realm}`)).int(list.length)];
+}
+/** The Tribulation awaiting at the top of the current map (older saves without one fall back to the draw). */
+export function tribulationOf(run) {
+  const R = realmDef(run);
+  const id = run.map && run.map.trib && run.map.trib.id;
+  return id && ENEMIES[id] && (R.tribulations || [R.tribulation]).includes(id) ? id : pickTribulation(run);
 }
 
 export function availableNodes(run) {
@@ -190,9 +207,8 @@ export function startEncounter(run, kind) {
 }
 
 export function enterTribulation(run) {
-  const R = realmDef(run);
   run.map.trib.active = true;
-  startCombat(run, [R.tribulation], 'boss');
+  startCombat(run, [tribulationOf(run)], 'boss');
 }
 
 export function startCombat(run, enemies, kind, extra = {}) {

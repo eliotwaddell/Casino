@@ -40,7 +40,7 @@ registerScreen('map', (root) => {
   const run = App.run;
   setMood('calm');
   setRealm(run.realm);
-  const Rm = REALMS[run.realm - 1];
+  const Rm = { ...REALMS[run.realm - 1], tribulation: R.tribulationOf(run) }; // this life's Tribulation, foreshadowed on the map
   const m = run.map;
   const avail = R.availableNodes(run);
   const isAvail = (li, i) => avail.some((a) => a.li === li && a.i === i);

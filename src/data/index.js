@@ -56,7 +56,10 @@ export function validateContent() {
       for (const grp of enc[kind] || []) for (const e of grp) if (!ENEMIES[e]) errs.push(`realm ${r + 1} ${kind} unknown enemy ${e}`);
     }
   }
-  for (const R of REALMS) if (!ENEMIES[R.tribulation]) errs.push(`realm ${R.n} unknown tribulation ${R.tribulation}`);
+  for (const R of REALMS) {
+    for (const id of [R.tribulation, ...(R.tribulations || [])]) if (!ENEMIES[id] || !ENEMIES[id].boss) errs.push(`realm ${R.n} unknown tribulation ${id}`);
+    if (R.tribulations && !R.tribulations.includes(R.tribulation)) errs.push(`realm ${R.n} tribulation missing from tribulations`);
+  }
   for (const [id, e] of Object.entries(ENEMIES)) {
     if (!e.moves || !Object.keys(e.moves).length) errs.push(`enemy ${id} has no moves`);
     for (const k of [...(e.pattern || []), ...(e.opening || [])]) if (!e.moves[k]) errs.push(`enemy ${id} pattern move ${k} missing`);

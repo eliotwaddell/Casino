@@ -27,6 +27,9 @@ export const ENEMY_ART = {
   mire_banner: 'tower-flag', still_pagoda: 'pagoda', boundary_warden: 'stone-tower', cartographer: 'treasure-map',
   boundary_stone: 'stone-pile', karma_mirror: 'mirror-mirror', causality_weaver: 'spider-web', doom_herald: 'death-note',
   fate_loom: 'spinning-wheel', fate_thread: 'sewing-string',
+  // second tribulations (one per realm is chosen each life)
+  trib_night: 'night-sky', trib_tide: 'high-tide', trib_effigy: 'stone-bust', trib_elixir: 'pill-drop', trib_ferryman: 'paper-boat',
+  trib_frost: 'frozen-orb', trib_statute: 'stone-wheel', trib_maw: 'black-hole-bolas', trib_shears: 'shears',
 };
 
 /** Fallbacks for enemies without an entry: first keyword found in the id or name wins. */

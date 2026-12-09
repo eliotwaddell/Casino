@@ -210,6 +210,7 @@ function applyDamage(c, tgt, amount, opts = {}) {
   let loss = amount - blocked;
   if (tgt.isPlayer && loss > 0 && tgt.st.intangible) loss = Math.min(loss, 1);
   if (!tgt.isPlayer && tgt.st.ordained && loss > tgt.st.ordained) loss = tgt.st.ordained;
+  if (!tgt.isPlayer && loss > 0) for (const s of hookSources(c)) if (s.def.capHpLoss) loss = s.def.capHpLoss(makeApi(c), s, { tgt, loss, src: opts.src });
   tgt.hp -= loss;
   log(c, { k: 'dmg', to: entityKey(tgt), n: loss, blocked, hp: tgt.hp, guard: tgt.guard, attack: !!opts.attack });
   if (opts.src && opts.src.isPlayer) {

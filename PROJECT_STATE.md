@@ -92,3 +92,9 @@ like the wall; translate dev panel.
   foeHp/eliteHp/bossHp/dmgMul + SUMMON_CAPS; anti-stall (foe Guard fades after turn 20). Mobile: combat pinned to the
   real visible height (`--app-h` from innerHeight), SVG filters off on touch, hover only on hover devices, paper grain
   is a pre-rendered tile (img/paper.png), long-press tooltips don't tap.
+- Phase 6 (boss variety): every realm has two Tribulations (`REALMS[].tribulations`); one is drawn per life and realm
+  from the run seed (`pickTribulation`/`tribulationOf` in run.js, stored as `run.map.trib.id`) and named on the map's
+  Tribulation node. The nine alternates' mechanics are foe-owned statuses (smother, flood/ebbTide, jadeLayers, pillHeat,
+  ferryToll, lateFrost, lawOfChange, swallowedDomain, severMark); new engine hook `capHpLoss` (foe HP loss cap). The R9
+  alternate (The Hand That Holds the Shears) leads to the same summit/endings. tools/curve.js splits boss rows per boss.
+  Tests: tests/tribulations2.test.js.
