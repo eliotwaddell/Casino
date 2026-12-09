@@ -211,14 +211,19 @@ function showTipFor(el) {
 }
 
 function installTooltips() {
+  let lastTouch = 0;
   document.addEventListener('mouseover', (e) => {
+    // Phones fire a fake mouseover on every tap; on touch, tooltips come only from a long-press.
+    if (Date.now() - lastTouch < 1000) return;
     const el = e.target.closest('[data-tip]');
     if (el) showTipFor(el); else hideTip();
   });
   let lp = null, lpFired = false;
   document.addEventListener('touchstart', (e) => {
+    lastTouch = Date.now();
     const el = e.target.closest('[data-tip]');
     clearTimeout(lp);
+    hideTip();
     if (!el) { hideTip(); return; }
     lpFired = false;
     lp = setTimeout(() => { lpFired = true; showTipFor(el); setTimeout(hideTip, 3500); }, 380);
