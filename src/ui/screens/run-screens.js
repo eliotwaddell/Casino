@@ -5,7 +5,7 @@ import { CARDS, RELICS, REALMS, PATHS, LAWS, DOMAINS, EVENTS, ENEMIES, PILLS } f
 import * as R from '../../core/run.js';
 import { renderCard } from '../cardview.js';
 import { breakthroughFX, banner, toast } from '../fx.js';
-import { sfx, setMood } from '../audio.js';
+import { sfx, setMood, setRealm } from '../audio.js';
 import { concludeLife } from '../../core/meta.js';
 import { clearRun } from '../../core/save.js';
 import { t, tn, tz, ct, cto, tx, isZh } from '../../i18n.js';
@@ -39,6 +39,7 @@ registerScreen('remember', (root) => {
 registerScreen('map', (root) => {
   const run = App.run;
   setMood('calm');
+  setRealm(run.realm);
   const Rm = REALMS[run.realm - 1];
   const m = run.map;
   const avail = R.availableNodes(run);
@@ -68,7 +69,7 @@ registerScreen('map', (root) => {
         class: `node n-${node.type}` + (av ? ' avail' : '') + (node.done ? ' done' : '') + (here ? ' here' : ''),
         disabled: !av, 'data-li': li, 'data-i': node.i,
         'data-tip': 'txt:' + encodeURIComponent(`<b>${t(label)}</b><br>${t(desc)}`),
-        onclick: () => { sfx('click'); act(() => R.chooseNode(run, li, node.i))(); },
+        onclick: () => { act(() => R.chooseNode(run, li, node.i))(); },
       }, icon(nodeArt(node.type), 'ng'), h('span.nl', null, t(label)));
     }));
     mapEl.appendChild(row);
@@ -127,11 +128,11 @@ registerScreen('reward', (root) => {
     rw.relic ? h('div.relic-offer', { class: rw.relicTaken ? 'taken' : '' },
       h('span.relic-big', null, icon(relicArt(rw.relic, RELICS[rw.relic]))),
       h('div', null, h('b', null, tn(RELICS[rw.relic])), ' ', h('span.zh', null, tz(RELICS[rw.relic])), h('p', null, ct('relics', rw.relic, 'text', RELICS[rw.relic].text))),
-      rw.relicTaken ? h('span.dim', null, t('Taken')) : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('heal'); }) }, t('Take'))) : null,
+      rw.relicTaken ? h('span.dim', null, t('Taken')) : h('button.btn', { onclick: act(() => { R.takeRewardRelic(run); sfx('relic'); }) }, t('Take'))) : null,
     rw.pill ? h('div.relic-offer', { class: rw.pillTaken ? 'taken' : '' },
       h('span', { class: `pill big tier-${PILLS[rw.pill].tier}` }, icon(pillArt(rw.pill))),
       h('div', null, h('b', null, tn(PILLS[rw.pill])), ' ', h('span.zh', null, tz(PILLS[rw.pill])), h('p', null, ct('pills', rw.pill, 'text', PILLS[rw.pill].text))),
-      rw.pillTaken ? h('span.dim', null, t('Taken')) : R.pillRoom(run) ? h('button.btn', { onclick: act(() => { R.takeRewardPill(run); sfx('heal'); }) }, t('Take')) : h('span.dim.small', null, t('Pill slots full'))) : null,
+      rw.pillTaken ? h('span.dim', null, t('Taken')) : R.pillRoom(run) ? h('button.btn', { onclick: act(() => { R.takeRewardPill(run); sfx('pill'); }) }, t('Take')) : h('span.dim.small', null, t('Pill slots full'))) : null,
     rw.cards.length ? h('h3', null, rw.cardTaken ? t('Technique learned') : t('Choose a technique')) : null,
     rw.cards.length && !rw.cardTaken ? h('div.card-row', null, rw.cards.map((id) => renderCard({ id }, { run, discovered: App.meta.codex.confs, onClick: act(() => { R.takeRewardCard(run, id); sfx('card', 3); }) }))) : null,
     h('div.row', null,
@@ -162,7 +163,7 @@ registerScreen('event', (root) => {
       run.event.result ? h('p.event-result', null, tx(run.event.result)) : null,
       done
         ? h('button.btn', { onclick: act(() => R.leaveEvent(run)) }, t('Continue'))
-        : h('div.choices', null, R.eventChoices(run).map((ch) => h('button', { class: 'choice' + (ch.ok ? '' : ' locked'), disabled: !ch.ok, onclick: act(() => { sfx('click'); R.chooseEvent(run, ch.i); }) },
+        : h('div.choices', null, R.eventChoices(run).map((ch) => h('button', { class: 'choice' + (ch.ok ? '' : ' locked'), disabled: !ch.ok, onclick: act(() => { R.chooseEvent(run, ch.i); }) },
           h('span.ct', null, chz(ch, 0)), ch.hint ? h('span.ch', null, chz(ch, 1)) : null))))));
   onKey((e) => {
     if (done && e.key === 'Enter') return act(() => R.leaveEvent(run))();
@@ -181,14 +182,14 @@ registerScreen('market', (root) => {
     h('h2', null, t('Tide Market Caravan '), h('span.zh', null, isZh() ? '' : '潮市')),
     h('p.dim', null, t(m.black ? 'A merchant recognizes your infamy and opens a hidden drawer.' : 'Silk awnings, haggling voices, and the smell of pill smoke.')),
     h('div.shop-cards', null, m.cards.map((it, i) => h('div', { class: 'shop-item' + (it.sold ? ' sold' : '') },
-      renderCard({ id: it.id }, { run, discovered: App.meta.codex.confs, onClick: it.sold ? null : act(() => { if (R.buy(run, 'card', i)) sfx('qi'); else toast(t('Not enough spirit stones.')); }) }),
+      renderCard({ id: it.id }, { run, discovered: App.meta.codex.confs, onClick: it.sold ? null : act(() => { if (R.buy(run, 'card', i)) sfx('coin', 40); else toast(t('Not enough spirit stones.')); }) }),
       it.sold ? h('span.dim', null, t('Sold')) : price(it.price)))),
     h('div.shop-row', null,
-      m.relics.map((it, i) => h('button', { class: 'shop-relic' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'relic:' + it.id, onclick: act(() => { if (!R.buy(run, 'relic', i)) toast(t('Not enough spirit stones.')); }) },
+      m.relics.map((it, i) => h('button', { class: 'shop-relic' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'relic:' + it.id, onclick: act(() => { if (!R.buy(run, 'relic', i)) toast(t('Not enough spirit stones.')); else { sfx('coin', 40); sfx('relic'); } }) },
         h('span.relic-big', null, icon(relicArt(it.id, RELICS[it.id]))), h('span', null, tn(RELICS[it.id])), it.sold ? h('span.dim', null, t('Sold')) : price(it.price))),
       h('button', { class: 'shop-relic service' + (m.removed ? ' sold' : ''), disabled: m.removed, onclick: act(() => { if (!R.buy(run, 'remove')) toast(t('Not enough spirit stones.')); }) },
         h('span.relic-big', null, icon('burning-book')), h('span', null, t('Forget a technique')), m.removed ? h('span.dim', null, t('Done')) : price(m.removePrice)),
-      (m.pills || []).map((it, i) => h('button', { class: 'shop-relic shop-pill' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'pill:' + it.id, onclick: act(() => { if (!R.pillRoom(run)) toast(t('Your pill slots are full.')); else if (!R.buy(run, 'pill', i)) toast(t('Not enough spirit stones.')); else sfx('heal'); }) },
+      (m.pills || []).map((it, i) => h('button', { class: 'shop-relic shop-pill' + (it.sold ? ' sold' : ''), disabled: it.sold, 'data-tip': 'pill:' + it.id, onclick: act(() => { if (!R.pillRoom(run)) toast(t('Your pill slots are full.')); else if (!R.buy(run, 'pill', i)) toast(t('Not enough spirit stones.')); else sfx('coin', 40); }) },
         h('span', { class: `pill big tier-${PILLS[it.id].tier}` }, icon(pillArt(it.id))), h('span', null, tn(PILLS[it.id])), it.sold ? h('span.dim', null, t('Sold')) : price(it.price))),
       m.forbidden ? h('div', { class: 'shop-item forbidden' + (m.forbidden.sold ? ' sold' : '') },
         renderCard({ id: m.forbidden.id }, { run, onClick: m.forbidden.sold ? null : act(() => { if (!R.buy(run, 'forbidden')) toast(t('Not enough spirit stones.')); }) }),
@@ -248,6 +249,7 @@ registerScreen('breakthrough', (root) => {
   if (!bt.shown) {
     bt.shown = true; save();
     sfx('breakthrough');
+    setRealm(T.n);
     breakthroughFX(T, bt.perfect).then(() => render());
     root.appendChild(h('div.bt-hold'));
     return;

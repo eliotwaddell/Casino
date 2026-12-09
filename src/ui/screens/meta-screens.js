@@ -192,10 +192,17 @@ registerScreen('history', (root) => {
 // ------------------------------------------------------------ settings
 registerScreen('settings', (root) => {
   const s = App.meta.settings;
-  const toggle = (key, label) => h('label.toggle', null, h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => { s[key] = e.target.checked; applySettings(); save(); } }), h('span', null, t(label)));
+  const toggle = (key, label) => h('label.toggle', null, h('input', { type: 'checkbox', checked: !!s[key], onchange: (e) => { s[key] = e.target.checked; applySettings(); save(); render(); } }), h('span', null, t(label)));
+  const slider = (key, label, def, gate) => h('label.toggle.slider', { class: s[gate] ? '' : 'off' },
+    h('span', null, t(label)),
+    h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round((s[key] ?? def) * 100), 'aria-label': t(label),
+      oninput: (e) => { s[key] = Number(e.target.value) / 100; applySettings(); },
+      onchange: () => { save(); if (gate === 'sound') sfx('coin'); } }));
   root.appendChild(h('div.panel.settings', null,
     h('h2', null, t('Settings')),
-    toggle('sound', 'Sound'), toggle('music', 'Music'), toggle('fast', 'Fast animations'), toggle('reduceMotion', 'Reduce motion'), toggle('quickCast', 'Quick cast (one tap plays)'),
+    toggle('sound', 'Sound'), slider('sfxVol', 'Sound volume', 0.8, 'sound'),
+    toggle('music', 'Music'), slider('musicVol', 'Music volume', 0.6, 'music'),
+    toggle('fast', 'Fast animations'), toggle('reduceMotion', 'Reduce motion'), toggle('quickCast', 'Quick cast (one tap plays)'),
     s.lang === 'zh' ? null : toggle('hanzi', 'Show Chinese names and calligraphy on cards and labels'),
     h('label.toggle', null, h('span', null, t('Language') + ' '), h('select', { onchange: (e) => { s.lang = e.target.value; applySettings(); save(); render(); } },
       h('option', { value: 'en', selected: s.lang === 'en' }, 'English'), h('option', { value: 'zh', selected: s.lang === 'zh' }, '简体中文'))),
