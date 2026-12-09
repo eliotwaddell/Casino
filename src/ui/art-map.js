@@ -58,7 +58,7 @@ export const SPIRIT_ART = {
 };
 
 export const PATH_ART = {
-  sword: 'pointy-sword', blood: 'drop', time: 'hourglass', soul: 'asian-lantern', fortune: 'clover',
+  sword: 'pointy-sword', blood: 'drop', time: 'hourglass', soul: 'asian-lantern', fortune: 'clover', body: 'muscle-up',
   neutral: 'ink-swirl', curse: 'chained-heart',
 };
 
@@ -97,7 +97,7 @@ export const RELIC_ART = {
   furnace_core: 'fire-bowl', umbrella: 'umbrella', mirror_lives: 'shinto-shrine-mirror', fate_nail: 'nails', phoenix: 'feather',
   ink_deaths: 'quill-ink', ledger_corner: 'scroll-unfurled', seven_star: 'polar-star', dragon_bone: 'backbone-shell',
   heart_lamp: 'lantern-flame', sundial: 'sundial', red_thread: 'sewing-needle', golden_toad: 'frog', lopsided_coin: 'coinflip',
-  beckoning_cat: 'cat', stick_tube: 'tied-scroll', heaven_dice: 'dice-six-faces-five',
+  beckoning_cat: 'cat', quarry_scar: 'stone-sphere', stick_tube: 'tied-scroll', heaven_dice: 'dice-six-faces-five',
   ember_bellows: 'bellows', twice_forged_ingot: 'metal-bar', heavy_cauldron_lid: 'cooking-pot', paper_effigy: 'voodoo-doll',
   vigil_lantern: 'paper-lantern', bodhi_leaf: 'falling-leaf', wild_seed: 'seedling', equal_law_mirror: 'scales',
   consequence_knot: 'sewing-needle', teacup_world: 'teapot', conquest_map: 'stone-tablet', severing_scissors: 'scissors',

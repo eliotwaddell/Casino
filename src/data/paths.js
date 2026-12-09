@@ -30,6 +30,17 @@ export const PATHS = {
     desc: 'Omens roll the dice of Heaven. Luck tilts every roll; doubled-or-nothing wagers pay out absurdly.',
     blossom(api) { api.apply(api.p, 'luck', 6); api.qi(1); api.say('Your Dao Seed blossoms: Heaven\'s dice are loaded in your favor.'); },
   },
+  body: {
+    name: 'Body', zh: '体', color: '#8a4f2a',
+    desc: 'Be struck, and answer. Tempering hardens with every blow; Retort punishes attackers; Iron Bones keep your Guard, and Bulwark strikes hit with it.',
+    blossom(api) {
+      api.apply(api.p, 'tempering', 6);
+      api.apply(api.p, 'ironBones', 10);
+      api.apply(api.p, 'retort', 6);
+      api.guard(12);
+      api.say('Your Dao Seed blossoms: your flesh becomes the mountain.');
+    },
+  },
   curse: { name: 'Affliction', zh: '劫', color: '#2b2b2b', desc: 'Burdens laid upon you by Heaven, karma, and forbidden methods.' },
 };
 

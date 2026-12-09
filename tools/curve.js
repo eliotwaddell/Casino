@@ -4,10 +4,10 @@ import * as R from '../src/core/run.js';
 import { newMeta } from '../src/core/meta.js';
 import { botRunStep, botPlayCombat } from './bot.js';
 const N = Number(process.argv[2] || 60);
-const meta = newMeta(); meta.unlocked.paths = ['sword', 'blood', 'time', 'soul', 'fortune'];
+const meta = newMeta(); meta.unlocked.paths = ['sword', 'blood', 'time', 'soul', 'fortune', 'body'];
 const acc = {};
 for (let i = 0; i < N; i++) {
-  const run = newRun(meta, { seed: 'K' + i, origin: ['orphan','cultist','hourglass','lantern','heir','gambler'][i % 6] });
+  const run = newRun(meta, { seed: 'K' + i, origin: ['orphan','cultist','hourglass','lantern','heir','gambler','quarry'][i % 7] });
   run.unlockedPaths = meta.unlocked.paths.slice();
   let guard = 0;
   while (run.screen !== 'end' && guard++ < 5000) {

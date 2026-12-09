@@ -282,3 +282,10 @@ export const RELICS = {
     onEnemyHpLost(api, s, { e }) { if (e.mem.severed && !e.boss && e.hp > 0 && e.hp <= e.maxHp * 0.25) { api.say('The scissors close.'); api.damage(e, e.hp, { raw: true, pierce: true }); } },
   },
 };
+
+// ---- Body path: starting relic of the Quarry Slave origin (added by the Body path; kept at the end of the file)
+RELICS.quarry_scar = {
+  name: 'Quarry-Scarred Hide', zh: '石疤皮', rarity: 'starter', glyph: '疤', path: 'body',
+  text: 'Whenever you are struck by an attack, gain 1 Tempering.',
+  onPlayerAttacked(api, s, { dealt, blocked }) { if (dealt + blocked > 0) api.apply(api.p, 'tempering', 1); },
+};

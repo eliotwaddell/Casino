@@ -539,6 +539,9 @@ function startPlayerTurn(c) {
   c.carry = 0; c.nextQi = 0;
   if (p.qi < 0) p.qi = 0;
   log(c, { k: 'turn', turn: c.turn });
+  // Body path: how many times you were Struck during the round that just ended
+  c.counters.struckLast = c.counters.struckRound || 0;
+  c.counters.struckRound = 0;
   // timeline
   const due = [];
   for (const item of c.timeline) { item.in--; if (item.in <= 0) due.push(item); }
@@ -933,6 +936,8 @@ function enemyAct(c, e) {
       if (c.phase === 'lost') return;
       const dmg = calcAttack(c, e, c.player, m.dmg);
       const r = applyDamage(c, c.player, dmg, { src: e, attack: true });
+      // Body path: count hits that landed on you, blocked or not ("Struck")
+      if (r.dealt + r.blocked > 0) { counter(c, 'struck', 1); counter(c, 'struckRound', 1); }
       emit(c, 'onPlayerAttacked', { src: e, dealt: r.dealt, blocked: r.blocked });
       if (c.player.st.bristle && e.alive) api.damage(e, c.player.st.bristle, { raw: true });
       if (!e.alive) return;

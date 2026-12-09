@@ -50,6 +50,7 @@ export const STRINGS_ZH = {
   'Your Dao Seed blossoms: tomorrow arrives at once.': '你的道种开花了：明日即刻到来。',
   'Your Dao Seed blossoms: the dead answer in ranks.': '你的道种开花了：亡者列队应答。',
   'Your Dao Seed blossoms: Heaven\'s dice are loaded in your favor.': '你的道种开花了：天道的骰子向你倾斜。',
+  'Your Dao Seed blossoms: your flesh becomes the mountain.': '你的道种开花了：你的血肉化作山岳。',
   'Foresight — draw one': '预见——抽取一张',
   'Smelt which technique?': '熔炼哪门功法？',
   // timeline labels

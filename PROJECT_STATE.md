@@ -32,7 +32,8 @@ True ending: reach R9 holding the *Torn Corner of the Ledger* with Gaze ≥ 90 �
 ## Paths (src/data/cards/*.js)
 Sword 剑 (Edge = attacks this turn; Sword Intent; Release) · Blood 血 (Offering HP; Bleed; Crimson ≤50% HP; Drain) ·
 Time 时 (Echo; Delay/timeline; Foresight; Rewind) · Soul 魂 (Spirits act at end of turn; Empower; Sacrifice) ·
-Fortune 运 (Omens/luck; manipulated odds) · Neutral 气.
+Fortune 运 (Omens/luck; manipulated odds) · Body 体 (Tempering from being Struck; Retort/Bristle counters; Iron Bones
+keep Guard; Bulwark attacks hit with Guard) · Neutral 气.
 
 ## Architecture
 - `src/core/rng.js` seeded sfc32, state arrays live in run JSON (whole run/combat is plain JSON → save anywhere).
@@ -92,3 +93,8 @@ like the wall; translate dev panel.
   foeHp/eliteHp/bossHp/dmgMul + SUMMON_CAPS; anti-stall (foe Guard fades after turn 20). Mobile: combat pinned to the
   real visible height (`--app-h` from innerHeight), SVG filters off on touch, hover only on hover devices, paper grain
   is a pre-rendered tile (img/paper.png), long-press tooltips don't tap.
+- Phase 6 (Body path 体): 31 cards in src/data/cards/body.js (archetypes Forge/Tempering, Counter/Retort+Bristle,
+  Bulwark/Iron Bones), statuses tempering/retort/ironBones/bodyForge/anvilHeart/unbowed/goldenBody, 4 Confluences
+  (cf_hammer_anvil + hybrids with Sword, Blood, Soul). Origin `quarry` (Quarry Slave of Iron Hill, relic quarry_scar),
+  unlocked by the Recollection `path_body` (30 Ink, after the first life). Engine: enemyAct counts hits that land
+  (c.counters.struck / struckRound; struckLast is set at the start of your turn). Tests: tests/body.test.js.

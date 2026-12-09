@@ -152,4 +152,10 @@ export const ORIGINS = {
     deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'fo_coin', 'fo_dice'],
     relic: 'seven_star', hp: 60, stones: 40,
   },
+  quarry: {
+    name: 'Quarry Slave of Iron Hill', zh: '铁丘石奴', path: 'body', unlock: 'origin_quarry',
+    text: 'You were written to be crushed beneath a falling stone at fourteen. You caught it, and the overseers never let you forget.',
+    deck: ['palm', 'palm', 'palm', 'palm', 'breath', 'breath', 'breath', 'breath', 'bo_stone_fist', 'bo_brace'],
+    relic: 'quarry_scar', hp: 56, stones: 35,
+  },
 };
