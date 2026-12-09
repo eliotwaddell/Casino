@@ -115,3 +115,9 @@ like the wall; translate dev panel.
   ferryToll, lateFrost, lawOfChange, swallowedDomain, severMark); new engine hook `capHpLoss` (foe HP loss cap). The R9
   alternate (The Hand That Holds the Shears) leads to the same summit/endings. tools/curve.js splits boss rows per boss.
   Tests: tests/tribulations2.test.js.
+- Art pass (cards & chrome): every card has its own illustration (`CARD_ART` in src/ui/art-map.js → `cardArt()`), painted
+  in ink on a path-tinted wash inside a talisman window; type shows in window shape/frame colour/ribbon ends, rarity in
+  corner ornaments (jade knots / gold clouds + desktop-only sheen), refined cards get a cinnabar "+" seal. The window
+  flexes (container-query icon size) so long text wins on phones. Chrome block at the end of css/style.css: lacquer
+  top bar with gold key-fret, cinnabar-lacquer / paper buttons, scroll panels with wooden rollers, silk-mounted modals,
+  journey opportunities as small hanging scrolls.

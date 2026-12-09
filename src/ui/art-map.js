@@ -181,3 +181,61 @@ export const REALM_ART = {
 export const INTRO_ART = 'scroll-unfurled';
 // Life outcomes (end screen and chronicle): death, sovereign, transcend (tear the Ledger).
 export const END_ART = { death: 'grave-flowers', sovereign: 'laurel-crown', transcend: 'burning-book' };
+
+/** One illustration per card (the talisman's painted window). Unlisted cards fall back to their path's sigil. */
+export const CARD_ART = {
+  // neutral 气
+  palm: 'open-palm', breath: 'lungs', surge: 'energy-breath', meridian_burst: 'fist', stillwater: 'water-drop',
+  insight: 'light-bulb', mountain_palm: 'mountains', feint: 'domino-mask', cloud_step: 'fluffy-cloud',
+  twin_palms: 'dragon-spiral', iron_skin: 'muscle-fat', defy_heaven: 'thunder-struck', still_mind: 'meditation',
+  spirit_stone: 'crystal-growth', reverse_meridian: 'anticlockwise-rotation', ten_directions: 'compass', void_heart: 'vortex',
+  heaven_ladder: 'ladder', mountain_seal: 'stone-tablet', origin_return: 'yin-yang', two_rivers: 'river',
+  iron_bell: 'ringing-bell', returning_breath: 'clockwise-rotation', spit_sky: 'sun-cloud', jade_palm: 'magic-palm',
+  hundred_rivers: 'waves',
+  // afflictions 劫
+  curse_doubt: 'brain-leak', curse_debt: 'two-coins', curse_brand: 'brandy-bottle', curse_demon: 'devil-mask', curse_fated: 'bleeding-wound',
+  // sword 剑
+  sw_flicker: 'flying-dagger', sw_swallow: 'swallow', sw_drawn: 'sword-brandish', sw_wind: 'whirlwind', sw_flurry: 'spinning-blades',
+  sw_hidden: 'cloak-dagger', sw_gather: 'sword-spin', sw_release: 'energy-sword', sw_heart: 'heart-plus', sw_dawn: 'sunrise',
+  sw_parry: 'sword-clash', sw_unbroken: 'piercing-sword', sw_steel: 'shining-sword', sw_myriad: 'sword-array', sw_single: 'broadsword',
+  sw_sheath: 'sword-hilt', sw_severing: 'crescent-blade', sw_echo_wind: 'boomerang', sw_flowing: 'fluffy-swirl',
+  sw_nine_heavens: 'blade-fall', sw_whetted: 'brain', sw_sparrow: 'thrown-daggers', sw_blade_screen: 'sword-wound',
+  sw_silk_net: 'fishing-net', sw_whetstone: 'stone-wheel', sw_ten_year: 'sword-in-stone', sw_lone_peak: 'mountaintop',
+  sw_one_cut: 'falling-leaf', sw_orbit: 'orbit', sw_red_tassel: 'ancient-sword', sw_afterimage: 'two-shadows',
+  // blood 血
+  bl_palm: 'cut-palm', bl_veins: 'bleeding-wound', bl_hemorrhage: 'droplet-splash', bl_drink: 'dripping-sword', bl_price: 'heart-drop',
+  bl_rage: 'enrage', bl_shield: 'heart-shield', bl_leeches: 'leeching-worm', bl_moon: 'evil-moon', bl_life: 'heart-bottle',
+  bl_essence: 'glass-heart', bl_boil: 'boiling-bubbles', bl_tide: 'big-wave', bl_exsanguinate: 'chalice-drops', bl_undying: 'bleeding-heart',
+  bl_rupture: 'blood', bl_feast: 'chewed-heart', bl_communion: 'pouring-chalice', bl_scourge: 'whiplash', bl_red_lotus: 'lotus',
+  bl_needle: 'sewing-needle', bl_open_wounds: 'open-wound', bl_fang: 'fangs', bl_last_ember: 'burning-embers', bl_red_rain: 'heavy-rain',
+  bl_whip: 'vine-whip', bl_blood_armor: 'heart-armor', bl_lotus_bloom: 'lotus-flower', bl_blood_lantern: 'paper-lantern', bl_blood_dice: 'dice-fire',
+  // time 时
+  ti_moment: 'stopwatch', ti_delayed: 'sands-of-time', ti_glimpse: 'eye-target', ti_rewind: 'backward-time', ti_hourglass: 'hourglass',
+  ti_stop: 'empty-hourglass', ti_accelerate: 'fast-forward-button', ti_borrowed: 'time-trap', ti_resonant: 'sound-waves', ti_pendulum: 'pendulum-swing',
+  ti_river: 'river', ti_compound: 'stack', ti_second: 'pocket-watch', ti_prescience: 'crystal-ball', ti_eternal: 'infinity',
+  ti_bell: 'ringing-bell', ti_stasis: 'frozen-orb', ti_thousand_autumns: 'falling-leaf', ti_instant: 'time-bomb', ti_thunder_seed: 'plant-seed',
+  ti_yesterday_ward: 'magic-shield', ti_waiting_moon: 'moon', ti_ripened: 'fruit-tree', ti_unhurried: 'sundial', ti_echo_hall: 'pagoda',
+  ti_breath: 'wind-slap', ti_tomorrow_spirit: 'sunrise', ti_foreseen: 'all-seeing-eye', ti_calendar: 'calendar',
+  // soul 魂
+  so_wisp: 'candle-flame', so_sentinel: 'stone-bust', so_command: 'puppet', so_feed: 'magic-lamp', so_shatter: 'shattered-glass',
+  so_ghost: 'ghost', so_oil: 'oil-drum', so_thousand: 'paper-lantern', so_possess: 'two-shadows', so_ancestor: 'incense',
+  so_rend: 'spectre', so_ward: 'aura', so_flute: 'pan-flute', so_legion: 'ghost-ally', so_feast: 'skull-bolt',
+  so_moth: 'butterfly', so_procession: 'haunting', so_lantern_strike: 'asian-lantern', so_mirror: 'shinto-shrine-mirror', so_bone_serpent: 'snake-spiral',
+  so_nurture: 'floating-ghost', so_chorus: 'sparkles', so_ashes: 'dust-cloud', so_rekindle: 'lantern-flame', so_spirit_lash: 'electric-whip',
+  so_one_with: 'shadow-follower', so_shades_drink: 'drinking', so_ancestor_echo: 'tombstone', so_hall: 'shinto-shrine',
+  // fortune 运
+  fo_coin: 'coinflip', fo_dice: 'rolling-dices', fo_charm: 'bowen-knot', fo_double: 'two-coins', fo_spend: 'star-swirl',
+  fo_gilded: 'gold-bar', fo_coin_rain: 'coins-pile', fo_hedge: 'scales', fo_tortoise: 'turtle-shell', fo_ill_omen: 'raven',
+  fo_second_glance: 'magnifying-glass', fo_loaded: 'perspective-dice-six', fo_rigged: 'card-joker', fo_borrowed: 'clover', fo_alchemy: 'crown-coin',
+  fo_jackpot: 'open-treasure-chest', fo_favoured: 'sun', fo_hundred: 'falling-star', fo_lottery: 'card-random', fo_yarrow: 'wheat',
+  fo_calamity: 'cursed-star', fo_broken_mirror: 'broken-shield', fo_toad: 'frog', fo_reversal: 'yin-yang', fo_deferred: 'sands-of-time',
+  fo_bone_dice: 'inverted-dice-6', fo_fox: 'fox-tail', fo_auspicious: 'cloud-ring', fo_sure_thing: 'dice-target',
+  // body 体
+  bo_stone_fist: 'punch-blast', bo_brace: 'backbone-shell', bo_copper_skin: 'chest-armor', bo_shoulder: 'shoulder-armor', bo_return_palm: 'return-arrow',
+  bo_horse_stance: 'kneeling', bo_marrow_breath: 'lungs', bo_anvil_strike: 'anvil-impact', bo_meet_blow: 'armor-punch', bo_shatter_kick: 'high-kick',
+  bo_iron_shirt: 'mail-shirt', bo_counter_elbow: 'elbow-pad', bo_knee_chain: 'knee-cap', bo_guardian_pact: 'rock-golem', bo_hammer_flesh: 'flat-hammer',
+  bo_thorn_hide: 'spiked-armor', bo_furnace_gate: 'furnace', bo_bulwark_slam: 'shield-bash', bo_iron_mountain: 'mountains', bo_anvil_heart: 'anvil',
+  bo_borrow_force: 'boomerang', bo_repaying_blow: 'thor-fist', bo_grinding_rite: 'broken-bone', bo_unmoving: 'stone-block', bo_wall_palm: 'stone-wall',
+  bo_vajra: 'lightning-helix', bo_ten_thousand: 'hammer-drop', bo_mountain_falls: 'falling-rocks', bo_unbowed: 'muscle-up', bo_golden_body: 'meditation',
+  bo_shed_skin: 'snake-tongue',
+};
