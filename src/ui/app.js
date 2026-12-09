@@ -4,7 +4,7 @@ import { loadMeta, saveMeta, loadRun, saveRun, clearRun } from '../core/save.js'
 import { CARDS, RELICS, STATUSES, SPIRITS, CONFLUENCES, REALMS, PATHS, LAWS, DOMAINS, CONSTITUTIONS, PILLS } from '../data/index.js';
 import { GLOSSARY } from './glossary.js';
 import { cardTooltipHTML, renderCard } from './cardview.js';
-import { setSound, setMusic, sfx } from './audio.js';
+import { setSound, setMusic, setVolumes, sfx } from './audio.js';
 import { fxState } from './fx.js';
 import { setLang, t, tn, ct, tx, kwEntry } from '../i18n.js';
 import { usePillOnMap, discardPill } from '../core/run.js';
@@ -28,6 +28,8 @@ export function boot() {
   applySettings();
   installTooltips();
   installKeys();
+  installClickSound();
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => applySettings());
   window.addEventListener('resize', () => { if (App.view === 'run' && App.run && App.run.screen === 'map') render(); });
   App.view = 'title';
   render();
@@ -35,6 +37,7 @@ export function boot() {
 
 export function applySettings() {
   const s = App.meta.settings;
+  setVolumes(s.musicVol ?? 0.6, s.sfxVol ?? 0.8);
   setSound(!!s.sound);
   setMusic(!!s.music);
   fxState.fast = !!s.fast;
@@ -55,6 +58,7 @@ export function go(view) { App.view = view; render(); }
 
 export function render() {
   const root = $('#app');
+  if (App.beforeRender) { try { App.beforeRender(); } catch (e) { console.warn(e); } App.beforeRender = null; }
   hideTip();
   clear(root);
   let screen = App.view;
@@ -159,7 +163,7 @@ function pillMenu(i) {
     h('div.modal-title', null, h('span', { class: `pill tier-${P.tier}` }, icon(pillArt(id))), ' ', tn(P), ' ', h('span.zh', null, tn(P) === P.zh ? '' : P.zh)),
     h('p', null, ct('pills', id, 'text', P.text)),
     h('div.row', null,
-      P.mapUse ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('heal'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, t(P.passive ? 'Works on its own.' : 'Use it in battle.')),
+      P.mapUse ? h('button.btn', { onclick: () => { usePillOnMap(run, i); sfx('pill'); closeModal(); save(); render(); } }, t('Swallow')) : h('span.dim.small', null, t(P.passive ? 'Works on its own.' : 'Use it in battle.')),
       h('button.btn.ghost', { onclick: () => { discardPill(run, i); closeModal(); save(); render(); } }, t('Discard'))));
   modal(box);
 }
@@ -236,6 +240,15 @@ function installKeys() {
     if ((e.key === 'd' || e.key === 'D') && App.view === 'run' && App.run && App.run.screen !== 'combat') { showDeck(App.run.deck, t('Deck'), App.run); return; }
     for (const fn of keyHandlers) fn(e);
   });
+}
+
+/** a soft wooden tick for buttons and choices (cards and foes have their own sounds) */
+function installClickSound() {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button, .node.avail');
+    if (!b || b.disabled || b.closest('.card, .dev-panel')) return;
+    sfx('click');
+  }, true);
 }
 
 // ------------------------------------------------------------ dev tools
